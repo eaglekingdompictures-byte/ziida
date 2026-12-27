@@ -1,6 +1,6 @@
 <!doctype html><html lang="fr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Ziida</title>
-<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#090d1a"><link rel="icon" href="icone-192.png">
+<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#090d1a"><link rel="icon" href="icone-192.png"><link rel="apple-touch-icon" href="icone-192.png"><meta name="apple-mobile-web-app-capable" content="yes">
 <style>
 *{box-sizing:border-box}body{margin:0;background:#05070d;color:#eef0f6;font:16px/1.5 system-ui,sans-serif;height:100vh;height:100dvh;display:flex;flex-direction:column}
 header{display:flex;align-items:center;gap:10px;padding:10px 14px;background:linear-gradient(#10182f,#090d1a);border-bottom:2px solid #8a0f1f}
@@ -18,8 +18,8 @@ textarea{resize:none;flex:1;min-width:0;max-height:140px}
 dialog{background:#0e1529;color:inherit;border:1px solid #8a0f1f;border-radius:14px;width:min(440px,94vw)}
 dialog label{display:block;margin:8px 0 2px;font-size:14px}dialog button{margin-top:10px}#menu button{display:block;width:100%;text-align:left}
 </style></head><body>
-<header><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2c2 7 9 9 9 17a9 9 0 0 1-18 0c0-5 3-7 4-11 2 2 3 4 3 6 2-3 3-7 2-12z" fill="#b31b2e"/><path d="M16 17c3 3 4 5 4 7a4 4 0 0 1-8 0c0-2 2-4 4-7z" fill="#ffb347"/></svg><b>ZIIDA</b><button id="neuf">Nouveau</button><button id="regl" aria-label="Réglages">⚙</button></header>
-<div id="dl" style="display:flex;gap:8px;padding:8px 14px 0"><button class="r" data-os="android">⬇ Appli Android</button><button data-os="windows">⬇ Logiciel Windows</button></div>
+<header><img src="icone-192.png" width="34" height="34" alt=""><b>ZIIDA</b><button id="neuf">Nouveau</button><button id="regl" aria-label="Réglages">⚙</button></header>
+<div id="dl" style="display:flex;flex-wrap:wrap;gap:8px;padding:8px 14px 0;font-size:14px"><button class="r" data-os="android">⬇ Appli Android</button><button data-os="windows">⬇ Logiciel Windows</button><button data-os="iphone">⬇ Appli iPhone</button><button data-os="mac">⬇ Logiciel Mac</button></div>
 <main id="fil" aria-live="polite"></main>
 <footer><div id="mode"></div><div class="l"><button id="plus" aria-label="Fonctions">+</button><textarea id="q" rows="1" placeholder="Écrivez à Ziida…"></textarea><button id="micro" aria-label="Dicter">🎤</button><button id="go" class="r" aria-label="Envoyer">➤</button></div></footer>
 <input type="file" id="fich" accept="audio/*" hidden>
@@ -39,7 +39,7 @@ function actions(b,texte){bouton(b.a,"🔊 Écouter",()=>{if(!window.speechSynth
 bouton(b.a,"⏹",()=>window.speechSynthesis&&speechSynthesis.cancel());
 bouton(b.a,"Copier",x=>navigator.clipboard.writeText(texte).then(()=>x.textContent="Copié"));
 bouton(b.a,"Télécharger",()=>telecharger(URL.createObjectURL(new Blob([texte],{type:"text/plain;charset=utf-8"})),"ziida.txt"))}
-async function appel(chemin,corps){if(!url||!code)throw new Error("Touchez ⚙ et entrez l'adresse du cerveau et le code.");
+async function appel(chemin,corps){if(!url||!code)throw new Error("Bonjour ! Je ne peux pas encore vous répondre : mon cerveau (l'intelligence artificielle) n'est pas encore branché. L'affiche fonctionne déjà avec +.");
 let r;try{r=await fetch(url+chemin,{method:"POST",headers:{"Content-Type":"application/json","X-Code":code},body:JSON.stringify(corps)})}catch(e){throw new Error("Cerveau injoignable. Vérifiez internet et l'adresse dans ⚙.")}
 const d=await r.json().catch(()=>({}));if(!r.ok||d.erreur)throw new Error(d.erreur||"Erreur "+r.status);return d}
 async function envoyer(){const s=$("q").value.trim();if(!s||occupe)return;occupe=true;$("q").value="";bulle(true).t.textContent=s;const b=bulle();b.t.textContent="Ziida travaille…";
@@ -76,7 +76,7 @@ let invite=null;addEventListener("beforeinstallprompt",e=>{e.preventDefault();in
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 if(matchMedia("(display-mode: standalone)").matches)$("dl").style.display="none";
 addEventListener("appinstalled",()=>{$("dl").style.display="none"});
-document.querySelectorAll("#dl button").forEach(x=>x.onclick=async()=>{const veut=x.dataset.os,ici=/Android/i.test(navigator.userAgent)?"android":/Windows/i.test(navigator.userAgent)?"windows":"";
+document.querySelectorAll("#dl button").forEach(x=>x.onclick=async()=>{const veut=x.dataset.os,ici=/Android/i.test(navigator.userAgent)?"android":/Macintosh/i.test(navigator.userAgent)&&!navigator.maxTouchPoints?"mac":/Windows/i.test(navigator.userAgent)?"windows":"";
 if(invite&&veut===ici){invite.prompt();await invite.userChoice;invite=null;return}
 const b=bulle();b.t.textContent=veut==="android"?"Sur votre téléphone, ouvrez ce site dans Chrome, touchez le menu ⋮ puis « Installer l'application » (ou « Ajouter à l'écran d'accueil »).":"Sur votre ordinateur, ouvrez ce site dans Chrome ou Edge, puis cliquez sur l'icône d'installation à droite de la barre d'adresse (ou menu ⋮ puis « Installer Ziida »)."});
 choisir("discuter");accueil();
