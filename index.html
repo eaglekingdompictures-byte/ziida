@@ -1,91 +1,11 @@
-<!doctype html><html lang="fr"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Ziida</title>
-<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#090d1a"><link rel="icon" href="icone-192.png"><link rel="apple-touch-icon" href="icone-192.png"><meta name="apple-mobile-web-app-capable" content="yes">
-<style>
-*{box-sizing:border-box}body{margin:0;background:#05070d;color:#eef0f6;font:16px/1.5 system-ui,sans-serif;height:100vh;height:100dvh;display:flex;flex-direction:column}
-header{display:flex;align-items:center;gap:10px;padding:10px 14px;background:linear-gradient(#10182f,#090d1a);border-bottom:2px solid #8a0f1f}
-header b{font-size:20px;letter-spacing:2px;flex:1}
-button{font:inherit;color:inherit;background:#141d38;border:1px solid #2a3760;border-radius:10px;padding:8px 12px}
-button.r{background:#8a0f1f;border-color:#b31b2e}
-#fil{flex:1;overflow-y:auto;padding:14px}
-.m{background:#0e1529;border:1px solid #1f2a4a;border-radius:14px;padding:10px 12px;margin:0 0 12px;max-width:760px}
-.m.moi{background:#2a0b14;border-color:#5a1422;margin-left:40px}.m .t{white-space:pre-wrap;overflow-wrap:anywhere}
-.m img,.m canvas{width:100%;border-radius:10px}.a{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.a button{font-size:13px;padding:4px 9px}
-footer{padding:8px;background:#090d1a;border-top:1px solid #1f2a4a}
-#mode{font-size:13px;color:#9fb0e0;padding:0 4px 4px}.l{display:flex;gap:6px;align-items:flex-end}
-textarea,input,select{font:inherit;color:inherit;background:#05070d;border:1px solid #2a3760;border-radius:10px;padding:8px;width:100%}
-textarea{resize:none;flex:1;min-width:0;max-height:140px}
-dialog{background:#0e1529;color:inherit;border:1px solid #8a0f1f;border-radius:14px;width:min(440px,94vw)}
-dialog label{display:block;margin:8px 0 2px;font-size:14px}dialog button{margin-top:10px}#menu button{display:block;width:100%;text-align:left}
-</style></head><body>
-<header><img src="icone-192.png" width="34" height="34" alt=""><b>ZIIDA</b><button id="neuf">Nouveau</button><button id="regl" aria-label="Réglages">⚙</button></header>
-<div id="dl" style="display:flex;flex-wrap:wrap;gap:8px;padding:8px 14px 0;font-size:14px"><button class="r" data-os="android">⬇ Appli Android</button><button data-os="windows">⬇ Logiciel Windows</button><button data-os="iphone">⬇ Appli iPhone</button><button data-os="mac">⬇ Logiciel Mac</button></div>
-<div id="maj" hidden style="padding:8px 14px 0"><button class="r" style="width:100%">🔄 Nouvelle version : toucher pour mettre à jour</button></div>
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Ziida</title>
+<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#090d1a"><link rel="icon" href="icone-192.png"><link rel="apple-touch-icon" href="icone-192.png"><link rel="stylesheet" href="style.css"></head><body>
+<nav id="cote"></nav>
+<div id="centre"><header><button id="burger" aria-label="Menu">☰</button><b id="titre">Ziida</b><button id="neuf">＋ Nouveau</button><button id="regl" aria-label="Réglages">⚙</button></header>
+<button id="maj" class="r" hidden>🔄 Nouvelle version : toucher pour mettre à jour</button>
 <main id="fil" aria-live="polite"></main>
-<footer><div id="mode"></div><div class="l"><button id="plus" aria-label="Fonctions">+</button><textarea id="q" rows="1" placeholder="Écrivez à Ziida…"></textarea><button id="micro" aria-label="Dicter">🎤</button><button id="go" class="r" aria-label="Envoyer">➤</button></div></footer>
-<input type="file" id="fich" accept="audio/*" hidden>
+<footer id="pied"><div class="saisie"><div id="jointes"></div><textarea id="q" rows="1" placeholder="Écrivez à Ziida…"></textarea><div class="l"><button id="plus" aria-label="Fonctions">+</button><span id="mode"></span><button id="vocal" aria-label="Conversation vocale">🗣</button><button id="micro" aria-label="Dicter">🎤</button><button id="go" class="r" aria-label="Envoyer">➤</button></div></div></footer></div>
+<input type="file" id="fich" hidden multiple><input type="file" id="photo" accept="image/*" capture="environment" hidden>
 <dialog id="menu"></dialog>
-<dialog id="dr"><b>Réglages</b><label for="url">Adresse du cerveau</label><input id="url" placeholder="https://….workers.dev"><label for="code">Code d'accès</label><input id="code" type="password"><button id="ok" class="r">Enregistrer et tester</button> <button id="fermer">Fermer</button><p id="etat"></p></dialog>
-<dialog id="da"><b>Affiche</b><label for="at">Titre</label><input id="at" maxlength="60"><label for="as">Sous-titre</label><input id="as" maxlength="90"><label for="ai">Date, lieu, contact (une ligne chacun)</label><textarea id="ai" rows="4"></textarea><label for="ac">Couleur</label><select id="ac"><option value="#8a0f1f">Rouge sang</option><option value="#10245c">Bleu nuit</option><option value="#111111">Laque noire</option><option value="#0f5132">Vert</option></select><button id="faire" class="r">Créer</button> <button id="afermer">Annuler</button></dialog>
-<script>
-const $=i=>document.getElementById(i);
-const garde=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k)||"";localStorage.setItem(k,v)}catch(e){return""}};
-let url=garde("zu"),code=garde("zc"),hist=[],mode="discuter",derniere=null,occupe=false;
-const MODES={discuter:["💬 Discuter",""],web:["🌐 Chercher sur Internet",""],image:["🎨 Créer une image",""],code:["💻 Écrire du code","Écris le code demandé, complet, puis explique simplement comment l'utiliser : "],vente:["🛍 Message de vente","Rédige un message de vente WhatsApp court et honnête, sans rien inventer (demande ce qui manque) : "],scenario:["🎬 Scénario","Écris un scénario découpé en scènes pour : "],traduire:["🌍 Traduire","Traduis (langue indiquée, sinon en anglais) : "]};
-function choisir(m){mode=m;$("mode").textContent=MODES[m][0]}
-function bouton(z,n,f){const b=document.createElement("button");b.textContent=n;b.onclick=()=>f(b);z.appendChild(b);return b}
-function bulle(moi){const d=document.createElement("div");d.className="m"+(moi?" moi":"");const t=document.createElement("div");t.className="t";const a=document.createElement("div");a.className="a";d.append(t,a);$("fil").appendChild(d);d.scrollIntoView({block:"end"});return{d,t,a}}
-function telecharger(lien,nom){const a=document.createElement("a");a.href=lien;a.download=nom;document.body.appendChild(a);a.click();a.remove()}
-function actions(b,texte){bouton(b.a,"🔊 Écouter",()=>{if(!window.speechSynthesis)return alert("La lecture vocale n'est pas disponible ici.");speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(texte);u.lang="fr-FR";speechSynthesis.speak(u)});
-bouton(b.a,"⏹",()=>window.speechSynthesis&&speechSynthesis.cancel());
-bouton(b.a,"Copier",x=>navigator.clipboard.writeText(texte).then(()=>x.textContent="Copié"));
-bouton(b.a,"Télécharger",()=>telecharger(URL.createObjectURL(new Blob([texte],{type:"text/plain;charset=utf-8"})),"ziida.txt"))}
-async function appel(chemin,corps){if(!url||!code)throw new Error("Bonjour ! Je ne peux pas encore vous répondre : mon cerveau (l'intelligence artificielle) n'est pas encore branché. L'affiche fonctionne déjà avec +.");
-let r;try{r=await fetch(url+chemin,{method:"POST",headers:{"Content-Type":"application/json","X-Code":code},body:JSON.stringify(corps)})}catch(e){throw new Error("Cerveau injoignable. Vérifiez internet et l'adresse dans ⚙.")}
-const d=await r.json().catch(()=>({}));if(!r.ok||d.erreur)throw new Error(d.erreur||"Erreur "+r.status);return d}
-async function envoyer(){const s=$("q").value.trim();if(!s||occupe)return;occupe=true;$("q").value="";bulle(true).t.textContent=s;const b=bulle();b.t.textContent="Ziida travaille…";
-try{if(mode==="image"){const d=await appel("/image",{prompt:s});b.t.textContent="";const i=new Image();i.alt=s;i.src="data:image/jpeg;base64,"+d.image;i.onload=()=>b.d.scrollIntoView({block:"end"});b.d.insertBefore(i,b.a);derniere=i;
-bouton(b.a,"Télécharger",()=>telecharger(i.src,"ziida-image.jpg"));bouton(b.a,"En faire une affiche",()=>{derniere=i;$("da").showModal()})}
-else{const q={role:"user",content:MODES[mode][1]+s};const d=await appel("/chat",{messages:[...hist,q],web:mode==="web"});hist.push(q,{role:"assistant",content:d.texte});b.t.textContent=d.texte;actions(b,d.texte)}}
-catch(e){b.t.textContent=e.message;bouton(b.a,"Reprendre ma demande",()=>{$("q").value=s;$("q").focus()})}occupe=false}
-function affiche(){const c=document.createElement("canvas"),W=1080,H=1350;c.width=W;c.height=H;const x=c.getContext("2d");x.fillStyle=$("ac").value;x.fillRect(0,0,W,H);
-if(derniere){const k=Math.max(W/derniere.naturalWidth,H/derniere.naturalHeight),w=derniere.naturalWidth*k,h=derniere.naturalHeight*k;x.drawImage(derniere,(W-w)/2,(H-h)/2,w,h);const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,"rgba(0,0,0,.65)");g.addColorStop(.45,"rgba(0,0,0,.15)");g.addColorStop(1,"rgba(0,0,0,.9)");x.fillStyle=g;x.fillRect(0,0,W,H)}
-x.fillStyle="#fff";x.textAlign="center";
-const ecrire=(t,y,taille,gras)=>{x.font=(gras?"bold ":"")+taille+"px system-ui,sans-serif";let l="",n=0;for(const m of t.split(/\s+/)){if(l&&x.measureText(l+" "+m).width>960){x.fillText(l,W/2,y+n++*taille*1.15,960);l=m}else l=l?l+" "+m:m}x.fillText(l,W/2,y+n*taille*1.15,960);return y+(n+1)*taille*1.15};
-const y=ecrire($("at").value.toUpperCase(),170,100,true);ecrire($("as").value,y+10,48,false);
-const lignes=$("ai").value.split("\n").filter(Boolean).slice(0,6);lignes.forEach((l,i)=>ecrire(l,H-70-(lignes.length-1-i)*62,44,i===0));
-$("da").close();const b=bulle();b.t.textContent="Votre affiche :";b.d.insertBefore(c,b.a);bouton(b.a,"Télécharger",()=>telecharger(c.toDataURL("image/png"),"ziida-affiche.png"))}
-const enBase64=blob=>new Promise((ok,ko)=>{const f=new FileReader();f.onload=()=>ok(f.result.split(",")[1]);f.onerror=ko;f.readAsDataURL(blob)});
-let rec=null;
-async function micro(){if(rec){rec.stop();return}
-try{const flux=await navigator.mediaDevices.getUserMedia({audio:true}),m=[];rec=new MediaRecorder(flux);rec.ondataavailable=e=>m.push(e.data);
-rec.onstop=async()=>{flux.getTracks().forEach(t=>t.stop());const type=rec.mimeType;rec=null;$("micro").textContent="…";
-try{const d=await appel("/transcrire",{audio:await enBase64(new Blob(m,{type}))});$("q").value=($("q").value+" "+d.texte).trim();$("q").focus()}catch(e){alert(e.message)}$("micro").textContent="🎤"};
-rec.start();$("micro").textContent="⏹"}catch(e){rec=null;alert("Autorisez le micro pour dicter.")}}
-$("fich").onchange=async()=>{const f=$("fich").files[0];$("fich").value="";if(!f)return;const b=bulle();if(f.size>8e6){b.t.textContent="Fichier trop lourd (8 Mo au plus).";return}b.t.textContent="Transcription…";
-try{const d=await appel("/transcrire",{audio:await enBase64(f)});b.t.textContent=d.texte||"Aucune parole détectée.";actions(b,d.texte)}catch(e){b.t.textContent=e.message}};
-const m=$("menu");for(const k in MODES)bouton(m,MODES[k][0],()=>{choisir(k);m.close()});
-bouton(m,"🖼 Faire une affiche",()=>{m.close();$("da").showModal()});bouton(m,"📝 Transcrire un audio",()=>{m.close();$("fich").click()});bouton(m,"Fermer",()=>m.close());
-$("plus").onclick=()=>m.showModal();$("go").onclick=envoyer;$("micro").onclick=micro;$("faire").onclick=affiche;$("afermer").onclick=()=>$("da").close();
-$("neuf").onclick=()=>{hist=[];derniere=null;$("fil").textContent="";accueil()};
-$("regl").onclick=()=>{$("url").value=url;$("code").value=code;$("etat").textContent="";$("dr").showModal()};$("fermer").onclick=()=>$("dr").close();
-$("ok").onclick=async()=>{url=$("url").value.trim().replace(/\/+$/,"");if(url&&!/^https?:\/\//.test(url))url="https://"+url;code=$("code").value.trim();
-if(!/^https:\/\/[^/]+\.workers\.dev$/.test(url)){$("etat").textContent="L'adresse doit finir par .workers.dev";return}garde("zu",url);garde("zc",code);$("etat").textContent="Test…";
-try{await appel("/ping",{});$("etat").textContent="✅ Cerveau connecté."}catch(e){$("etat").textContent=e.message}};
-function accueil(){const b=bulle();b.t.textContent="Bonjour, je suis Ziida. Touchez + pour choisir une fonction. L'affiche marche tout de suite ; pour le reste, réglez d'abord le cerveau avec ⚙."}
-let invite=null;addEventListener("beforeinstallprompt",e=>{e.preventDefault();invite=e});
-if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
-if(matchMedia("(display-mode: standalone)").matches)$("dl").style.display="none";
-addEventListener("appinstalled",()=>{$("dl").style.display="none"});
-document.querySelectorAll("#dl button").forEach(x=>x.onclick=async()=>{const veut=x.dataset.os,ici=/Android/i.test(navigator.userAgent)?"android":/Macintosh/i.test(navigator.userAgent)&&!navigator.maxTouchPoints?"mac":/Windows/i.test(navigator.userAgent)?"windows":"";
-if(invite&&veut===ici){invite.prompt();await invite.userChoice;invite=null;return}
-const b=bulle();b.t.textContent={android:"Sur votre téléphone Android, ouvrez ce site dans Chrome, touchez le menu ⋮ puis « Installer l'application » (ou « Ajouter à l'écran d'accueil »).",windows:"Sur votre ordinateur Windows, ouvrez ce site dans Chrome ou Edge, puis cliquez sur l'icône d'installation dans la barre d'adresse (ou menu ⋮ puis « Installer Ziida »).",iphone:"Sur l'iPhone, ouvrez ce site dans Safari, touchez le bouton Partager (carré avec une flèche), puis « Sur l'écran d'accueil » et « Ajouter ».",mac:"Sur le Mac, ouvrez ce site dans Safari, menu Fichier puis « Ajouter au Dock ». Avec Chrome, cliquez sur l'icône d'installation dans la barre d'adresse."}[veut]});
-const VERSION="4";
-async function derniereVersion(){const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});return (await r.json()).version}
-async function mettreAJour(){try{if(window.caches)for(const k of await caches.keys())await caches.delete(k);const g=await navigator.serviceWorker?.getRegistration();if(g)await g.update();await fetch("./",{cache:"reload"})}catch(e){}location.reload()}
-async function verifier(){try{if(await derniereVersion()!==VERSION)$("maj").hidden=false}catch(e){}}
-$("maj").onclick=mettreAJour;
-bouton(m,"🔄 Mettre à jour Ziida",async()=>{m.close();const b=bulle();try{if(await derniereVersion()===VERSION){b.t.textContent="Ziida est à jour (version "+VERSION+")."}else mettreAJour()}catch(e){b.t.textContent="Impossible de vérifier : contrôlez votre connexion."}});
-document.addEventListener("visibilitychange",()=>{if(!document.hidden)verifier()});verifier();
-choisir("discuter");accueil();
-</script></body></html>
+<dialog id="dr"><b>Réglages</b><label for="url">Adresse du cerveau</label><input id="url" placeholder="https://….workers.dev"><label for="code">Code d'accès</label><input id="code" type="password"><label for="voix">Voix de lecture</label><select id="voix"></select><label for="vit">Vitesse</label><select id="vit"><option value="0.85">Lente</option><option value="1">Normale</option><option value="1.15">Rapide</option></select><p><button id="ok" class="r">Enregistrer et tester</button> <button id="fermer">Fermer</button></p><p id="etat"></p></dialog>
+<script src="base.js"></script><script src="chat.js"></script><script src="rubriques.js"></script></body></html>
