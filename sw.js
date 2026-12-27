@@ -1,4 +1,4 @@
-const C="ziida-3",F=["./","index.html","manifest.json","icone-192.png","icone-512.png"];
+const C="ziida-4",F=["./","index.html","manifest.json","icone-192.png","icone-512.png"];
 self.addEventListener("install",e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(F)));self.skipWaiting()});
 self.addEventListener("activate",e=>e.waitUntil(self.clients.claim()));
 self.addEventListener("fetch",e=>{const u=new URL(e.request.url);if(e.request.method!=="GET"||u.origin!==location.origin)return;
