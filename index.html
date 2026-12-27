@@ -20,6 +20,7 @@ dialog label{display:block;margin:8px 0 2px;font-size:14px}dialog button{margin-
 </style></head><body>
 <header><img src="icone-192.png" width="34" height="34" alt=""><b>ZIIDA</b><button id="neuf">Nouveau</button><button id="regl" aria-label="Réglages">⚙</button></header>
 <div id="dl" style="display:flex;flex-wrap:wrap;gap:8px;padding:8px 14px 0;font-size:14px"><button class="r" data-os="android">⬇ Appli Android</button><button data-os="windows">⬇ Logiciel Windows</button><button data-os="iphone">⬇ Appli iPhone</button><button data-os="mac">⬇ Logiciel Mac</button></div>
+<div id="maj" hidden style="padding:8px 14px 0"><button class="r" style="width:100%">🔄 Nouvelle version : toucher pour mettre à jour</button></div>
 <main id="fil" aria-live="polite"></main>
 <footer><div id="mode"></div><div class="l"><button id="plus" aria-label="Fonctions">+</button><textarea id="q" rows="1" placeholder="Écrivez à Ziida…"></textarea><button id="micro" aria-label="Dicter">🎤</button><button id="go" class="r" aria-label="Envoyer">➤</button></div></footer>
 <input type="file" id="fich" accept="audio/*" hidden>
@@ -79,5 +80,12 @@ addEventListener("appinstalled",()=>{$("dl").style.display="none"});
 document.querySelectorAll("#dl button").forEach(x=>x.onclick=async()=>{const veut=x.dataset.os,ici=/Android/i.test(navigator.userAgent)?"android":/Macintosh/i.test(navigator.userAgent)&&!navigator.maxTouchPoints?"mac":/Windows/i.test(navigator.userAgent)?"windows":"";
 if(invite&&veut===ici){invite.prompt();await invite.userChoice;invite=null;return}
 const b=bulle();b.t.textContent={android:"Sur votre téléphone Android, ouvrez ce site dans Chrome, touchez le menu ⋮ puis « Installer l'application » (ou « Ajouter à l'écran d'accueil »).",windows:"Sur votre ordinateur Windows, ouvrez ce site dans Chrome ou Edge, puis cliquez sur l'icône d'installation dans la barre d'adresse (ou menu ⋮ puis « Installer Ziida »).",iphone:"Sur l'iPhone, ouvrez ce site dans Safari, touchez le bouton Partager (carré avec une flèche), puis « Sur l'écran d'accueil » et « Ajouter ».",mac:"Sur le Mac, ouvrez ce site dans Safari, menu Fichier puis « Ajouter au Dock ». Avec Chrome, cliquez sur l'icône d'installation dans la barre d'adresse."}[veut]});
+const VERSION="3";
+async function derniereVersion(){const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});return (await r.json()).version}
+async function mettreAJour(){try{if(window.caches)for(const k of await caches.keys())await caches.delete(k);const g=await navigator.serviceWorker?.getRegistration();if(g)await g.update();await fetch("./",{cache:"reload"})}catch(e){}location.reload()}
+async function verifier(){try{if(await derniereVersion()!==VERSION)$("maj").hidden=false}catch(e){}}
+$("maj").onclick=mettreAJour;
+bouton(m,"🔄 Mettre à jour Ziida",async()=>{m.close();const b=bulle();try{if(await derniereVersion()===VERSION){b.t.textContent="Ziida est à jour (version "+VERSION+")."}else mettreAJour()}catch(e){b.t.textContent="Impossible de vérifier : contrôlez votre connexion."}});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)verifier()});verifier();
 choisir("discuter");accueil();
 </script></body></html>
