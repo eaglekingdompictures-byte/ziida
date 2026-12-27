@@ -1,4 +1,4 @@
-// Ziida — le « cerveau » (Cloudflare Worker). Liaison Workers AI : AI. Secret : CODE. Facultatifs : GROQ_KEY, TAVILY_KEY.
+// Ziida — le « cerveau » (Cloudflare Worker). Liaison Workers AI : AI. Secret : CODE. Facultatifs : GROQ_KEY, TAVILY_KEY. Stockage KV (synchronisation) : DONNEES.
 const TEXTE = ["@cf/google/gemma-4-26b-a4b-it", "@cf/openai/gpt-oss-120b", "@cf/openai/gpt-oss-20b", "@cf/meta/llama-3.3-70b-instruct-fp8-fast"];
 const CONSIGNE = `Tu es Ziida, assistant africain créé par Roi à Ouagadougou. Réponds en français simple, sauf demande contraire. Sois honnête : dis quand tu ne sais pas, et n'invente ni faits ni sources. Tu peux chercher sur internet : le système le fait quand la demande l'exige ou avec « + » puis « Chercher sur Internet », et te donne alors les résultats. Sans résultats fournis, précise que ton information peut être ancienne. Refuse : nudité et contenu sexuel ; armes, explosifs, drogues, agents dangereux ; imitation d'une personne réelle sans son accord ; arnaques et piratage.`;
 const INTERDIT = /\b(nu|nue|nus|nues|nudit[eé]\w*|nude|naked|topless|porn\w*|sex\w*|seins?|breasts?|genital\w*|g[eé]nita\w*|d[eé]shabill\w*|undress\w*|lingerie|[eé]rot\w*)\b/i;
@@ -39,9 +39,11 @@ async function chercher(env, question) {
   try {
     const h = { "Content-Type": "application/json" };
     if (env.TAVILY_KEY) h.Authorization = "Bearer " + env.TAVILY_KEY; else h["X-Tavily-Access-Mode"] = "keyless";
-    const r = await fetch("https://api.tavily.com/search", { method: "POST", headers: h, body: JSON.stringify({ query: q, max_results: 5 }) });
+    const r = await fetch("https://api.tavily.com/search", { method: "POST", headers: h, body: JSON.stringify({ query: q, max_results: 5, include_images: true, include_image_descriptions: true, ...(/actualit|nouvelles|quoi de neuf/i.test(q) ? { topic: "news", time_range: "month" } : {}) }) });
     if (r.ok) {
-      const l = ((await r.json()).results || []).map(x => ({ titre: court(x.title), lien: x.url, texte: court(x.content) }));
+      const j = await r.json();
+      const l = (j.results || []).map(x => ({ titre: court(x.title), lien: x.url, texte: court(x.content) }));
+      l.images = (j.images || []).map(i => typeof i === "string" ? { url: i, legende: "" } : { url: i.url, legende: court(i.description).slice(0, 160) }).filter(i => /^https:\/\//.test(i.url || "")).slice(0, 3);
       if (l.length) return l;
     }
   } catch (e) {}
@@ -73,6 +75,17 @@ export default {
     try {
       const d = await req.json();
       if (chemin === "/ping") return rep({ ok: true });
+      if (chemin === "/sync") {
+        if (!env.DONNEES) return rep({ absent: true });
+        if (d.etat) { await env.DONNEES.put("etat", JSON.stringify(d.etat)); return rep({ ok: true }); }
+        return rep({ etat: JSON.parse((await env.DONNEES.get("etat")) || "null") });
+      }
+      if (chemin === "/img") {
+        const cle = "img:" + String(d.id || "").slice(0, 80);
+        if (!env.DONNEES) return rep({ absent: true });
+        if (d.data) { await env.DONNEES.put(cle, String(d.data)); return rep({ ok: true }); }
+        return rep({ data: await env.DONNEES.get(cle) });
+      }
       if (chemin === "/chat") {
         const h = (d.messages || []).slice(-12).filter(m => m.role === "user" || m.role === "assistant")
           .map(m => ({ role: m.role, content: String(m.content).slice(0, 12000) }));
@@ -88,6 +101,7 @@ export default {
         }
         const reponse = await parler(env, [{ role: "system", content: consigne }, ...h]);
         if (trouves.length) reponse.texte += "\n\nSources :\n" + trouves.map((x, i) => `[${i + 1}] ${x.lien}`).join("\n");
+        if (trouves.images?.length) reponse.images = trouves.images;
         return rep(reponse);
       }
       if (chemin === "/image") {

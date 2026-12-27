@@ -2,8 +2,11 @@
 const $=i=>document.getElementById(i);
 const garde=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k)||"";localStorage.setItem(k,v)}catch(e){return""}};
 const lire=(k,d=[])=>{try{return JSON.parse(garde(k))||d}catch(e){return d}};
-const ecrire=(k,v)=>garde(k,JSON.stringify(v));
+const CLES=["zmem","zproj","zskill","zf","zprofil","ztaches","zidees","zjournal","zcomptes","zboutique","zstop"];
+const dater=k=>{const d=lire("zdates",{});d[k]=Date.now();garde("zdates",JSON.stringify(d));planifier()};
+const ecrire=(k,v)=>{garde(k,JSON.stringify(v));if(CLES.includes(k))dater(k)};
 let url=garde("zu"),code=garde("zc");
+const theme=()=>document.documentElement.dataset.theme=garde("zt")||"sombre";theme();
 function el(tag,cls,texte){const e=document.createElement(tag);if(cls)e.className=cls;if(texte!==undefined)e.textContent=texte;return e}
 function bouton(z,n,f,cls){const b=el("button",cls,n);b.type="button";b.onclick=()=>f(b);z.appendChild(b);return b}
 function telecharger(lien,nom){const a=el("a");a.href=lien;a.download=nom;document.body.appendChild(a);a.click();a.remove()}
@@ -24,3 +27,34 @@ if(m=l.match(/^\s*([-*•]|\d+[.)])\s+(.*)/)){const t=/\d/.test(m[1])?"ol":"ul";
 if(!l.trim()||/^\s*---+\s*$/.test(l)){clore();continue}
 if(liste)clore();para.push(enLigne(l))}
 clore();return h}
+// ---- même mémoire sur tous les appareils (rangement « DONNEES » du cerveau) ----
+let minuterie=null,enSync=false,etatSync="",apresSync=()=>{};
+function planifier(){clearTimeout(minuterie);minuterie=setTimeout(synchroniser,3000)}
+function fusionner(a,b){const supp=[...new Set([...(a.supp||[]),...(b.supp||[])])].slice(-500);const par=new Map();
+for(const c of [...(b.convs||[]),...(a.convs||[])]){const x=par.get(c.id);if(!x||(c.maj||0)>(x.maj||0))par.set(c.id,c)}
+const convs=[...par.values()].filter(c=>!supp.includes(c.id)).sort((x,y)=>(y.maj||0)-(x.maj||0)||String(y.id).localeCompare(String(x.id))).slice(0,80);
+const cles={},dates={};for(const k of CLES){const da=(a.dates||{})[k]||0,db=(b.dates||{})[k]||0,va=(a.cles||{})[k],vb=(b.cles||{})[k];const prendA=va!==undefined&&(vb===undefined||da>=db);cles[k]=prendA?va:vb;dates[k]=prendA?da:db}
+const imgs=new Map();for(const i of [...(b.imgs||[]),...(a.imgs||[])])if(!supp.includes(i.id))imgs.set(i.id,i);
+return{supp,convs,cles,dates,imgs:[...imgs.values()].sort((x,y)=>x.id.localeCompare(y.id)).slice(-200)}}
+const etatLocal=()=>{const cles={};for(const k of CLES){const v=garde(k);if(v)cles[k]=v}return{supp:lire("zsupp"),convs:lire("zconv"),cles,dates:lire("zdates",{}),imgs:[]}};
+const travaille=()=>typeof occupe!=="undefined"&&occupe;
+async function synchroniser(){if(travaille())return planifier();if(enSync||!url||!code)return;enSync=true;
+try{const r=await appel("/sync",{});if(r.absent){etatSync="Synchronisation pas encore activée dans Cloudflare.";enSync=false;return}
+const loin=r.etat||{};let ici=etatLocal();const mes=typeof listeImages==="function"?await listeImages():[];ici.imgs=mes.map(x=>({id:x.id,legende:x.legende,date:x.date}));
+let tout=fusionner(ici,loin);
+// images : envoyer celles qui manquent au loin, recevoir celles qui manquent ici (6 à la fois)
+const auLoin=new Set((loin.imgs||[]).map(x=>x.id)),iciIds=new Set(mes.map(x=>x.id));let n=0;
+const envoyees=new Set(auLoin);for(const x of mes)if(!auLoin.has(x.id)&&!tout.supp.includes(x.id)&&n<6){await appel("/img",{id:x.id,data:x.data});envoyees.add(x.id);n++}
+let recues=0;if(typeof poserImage==="function")for(const x of tout.imgs)if(!iciIds.has(x.id)&&envoyees.has(x.id)&&recues<6){const d=await appel("/img",{id:x.id});if(d.data){await poserImage({...x,data:d.data});recues++}}
+if(typeof oterImage==="function")for(const x of mes)if(tout.supp.includes(x.id))await oterImage(x.id);
+// relire juste avant d'écrire : rien de ce qui a été saisi pendant le transfert n'est perdu
+if(travaille()){enSync=false;return planifier()}
+ici=etatLocal();tout=fusionner(ici,tout);tout.imgs=tout.imgs.filter(x=>envoyees.has(x.id));
+const avant=JSON.stringify(ici.convs)+JSON.stringify(ici.cles);
+garde("zsupp",JSON.stringify(tout.supp));garde("zdates",JSON.stringify(tout.dates));for(const k in tout.cles)if(tout.cles[k]!==undefined)garde(k,tout.cles[k]);
+garde("zconv",JSON.stringify(tout.convs));
+if(JSON.stringify(fusionner(loin,{}))!==JSON.stringify(tout))await appel("/sync",{etat:tout});
+etatSync="Synchronisé à "+new Date().toLocaleTimeString("fr-FR");
+if(recues||avant!==JSON.stringify(tout.convs)+JSON.stringify(tout.cles))apresSync();
+}catch(e){etatSync="Synchronisation impossible : "+e.message}enSync=false}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)synchroniser()});setInterval(()=>{if(!document.hidden)synchroniser()},90000);

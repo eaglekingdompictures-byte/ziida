@@ -1,5 +1,5 @@
 <!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Tour de contrôle</title><link rel="icon" href="icone-192.png"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Color+Emoji&display=swap"><link rel="stylesheet" href="style.css">
-<style>body{display:block;overflow:auto;height:auto}main{max-width:820px;margin:0 auto;padding:16px}section{background:#0e1529;border:1px solid #1f2a4a;border-radius:14px;padding:14px;margin:14px 0}h2{margin:0 0 6px;font-size:18px}</style></head><body>
+<style>body{display:block;overflow:auto;height:auto}main{max-width:820px;margin:0 auto;padding:16px}section{background:var(--carte);border:1px solid var(--trait);border-radius:14px;padding:14px;margin:14px 0}h2{margin:0 0 6px;font-size:18px}</style></head><body>
 <main><h1>🗼 Tour de contrôle</h1>
 <section id="porte"><p>Réservé à l'administrateur.</p><label for="code">Code d'accès</label><input id="code" type="password"><label for="url">Adresse du cerveau</label><input id="url"><p><button id="entrer" class="r">Entrer</button></p><p id="etat"></p></section>
 <div id="dedans" hidden>
@@ -11,7 +11,7 @@
 </div></main>
 <script src="base.js"></script><script>
 $("url").value=url;
-$("entrer").onclick=async()=>{let u=$("url").value.trim().replace(/\/+$/,"");if(!/^https?:/.test(u))u="https://"+u;if(!/^https:\/\/[^/]+\.workers\.dev$/.test(u)){$("etat").textContent="Adresse en .workers.dev attendue.";return}url=u;code=$("code").value.trim();$("etat").textContent="Vérification…";try{await appel("/ping",{});garde("zu",url);$("porte").hidden=true;$("dedans").hidden=false;voir()}catch(e){$("etat").textContent=e.message}};
+$("entrer").onclick=async()=>{let u=$("url").value.trim().replace(/\/+$/,"");if(!/^https?:/.test(u))u="https://"+u;if(!/^https:\/\/[^/]+\.workers\.dev$/.test(u)){$("etat").textContent="Adresse en .workers.dev attendue.";return}url=u;code=$("code").value.trim();$("etat").textContent="Vérification…";try{await appel("/ping",{});garde("zu",url);$("porte").hidden=true;$("dedans").hidden=false;apresSync=voir;await synchroniser();voir()}catch(e){$("etat").textContent=e.message}};
 const profil=()=>lire("zprofil",{});
 function liste(id,cle,titre){const z=$(id);z.textContent="";lire(cle).forEach((x,i)=>{const d=el("div","ligne");d.appendChild(el("span",null,titre(x)));bouton(d,"✕",()=>{const l=lire(cle);l.splice(i,1);ecrire(cle,l);voir()});z.appendChild(d)})}
 const quand=t=>t?new Date(t).toLocaleString("fr-FR",{dateStyle:"medium",timeStyle:"short"}):"sans date";
@@ -24,8 +24,8 @@ async function nadege(q,web){if(!q)return;$("rep").textContent="Nadège réfléc
 $("nad").onclick=()=>nadege($("dem").value.trim(),false);$("point").onclick=()=>nadege("Fais le point du jour : urgences, programme et conseils.",false);
 $("fin").onclick=()=>nadege("Recherche sur internet des financements ouverts (subventions, prêts) au Burkina Faso pour : "+($("dem").value.trim()||"une entreprise culturelle et numérique")+". Donne les dates limites et les liens.",true);
 $("noter").onclick=()=>{if(!$("idee").value.trim())return;const l=lire("zidees");l.push($("idee").value.trim());ecrire("zidees",l);$("idee").value="";voir()};
-const CLES=["zconv","zmem","zproj","zskill","zf","zprofil","ztaches","zidees","zjournal","zcomptes","zboutique"];
-$("exp").onclick=()=>fichierTexte(JSON.stringify(Object.fromEntries(CLES.map(k=>[k,garde(k)]))),"ziida-sauvegarde.json","application/json");
-$("imp").onclick=()=>$("fimp").click();$("fimp").onchange=async()=>{try{const d=JSON.parse(await $("fimp").files[0].text());if(!confirm("Remplacer les données actuelles ?"))return;CLES.forEach(k=>{if(typeof d[k]==="string")garde(k,d[k])});voir();alert("Restauré.")}catch(e){alert("Fichier illisible.")}};
-$("stop").onclick=()=>{garde("zstop",garde("zstop")?"":"1");voir()};
+const SAUVE=["zconv",...CLES];
+$("exp").onclick=()=>fichierTexte(JSON.stringify(Object.fromEntries(SAUVE.map(k=>[k,garde(k)]))),"ziida-sauvegarde.json","application/json");
+$("imp").onclick=()=>$("fimp").click();$("fimp").onchange=async()=>{try{const d=JSON.parse(await $("fimp").files[0].text());if(!confirm("Remplacer les données actuelles ?"))return;SAUVE.forEach(k=>{if(typeof d[k]==="string"){garde(k,d[k]);if(k!=="zconv")dater(k)}});voir();alert("Restauré.")}catch(e){alert("Fichier illisible.")}};
+$("stop").onclick=()=>{garde("zstop",garde("zstop")?"":"1");dater("zstop");voir()};
 </script></body></html>
