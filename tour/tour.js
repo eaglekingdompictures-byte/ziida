@@ -1,0 +1,27 @@
+const $=i=>document.getElementById(i);
+let url="",jeton="",etat={},minuterie;
+try{url=localStorage.getItem("tu")||""}catch(e){}
+$("url").value=url;
+function el(t,c,x){const e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e}
+async function appel(chemin,corps){const h={"Content-Type":"application/json"};if(jeton)h["X-Jeton"]=jeton;let r;try{r=await fetch(url+chemin,{method:"POST",headers:h,body:JSON.stringify(corps),referrerPolicy:"no-referrer"})}catch(e){throw new Error("Cerveau injoignable (a-t-il été mis à jour ?).")}
+const d=await r.json().catch(()=>({}));if(!r.ok||d.erreur){if(jeton&&r.status===401)sortir();throw new Error(d.erreur||"Erreur "+r.status)}return d}
+function sortir(){jeton="";etat={};$("dedans").hidden=true;$("porte").hidden=false;$("securite").textContent=$("taches").textContent=$("idees").textContent=$("rep").textContent="";for(const i of ["principes","consignes","dem","idee","tache"])$(i).value=""}
+function inactif(){clearTimeout(minuterie);minuterie=setTimeout(()=>{if(jeton)sortir()},600000)}
+document.addEventListener("click",inactif);document.addEventListener("keydown",inactif);
+$("sortir").onclick=sortir;
+$("entrer").onclick=async()=>{let u=$("url").value.trim().replace(/\/+$/,"");if(!/^https?:/.test(u))u="https://"+u;if(!/^https:\/\/[^/]+\.workers\.dev$/.test(u)){$("etat").textContent="Adresse en .workers.dev attendue.";return}url=u;$("etat").textContent="Vérification…";
+try{const d=await appel("/admin/entrer",{admin:$("admin").value.trim(),totp:$("totp").value.trim()});jeton=d.jeton;try{localStorage.setItem("tu",url)}catch(e){}$("admin").value=$("totp").value="";$("etat").textContent="";const l=await appel("/admin/lire",{});etat=l.etat||{};$("porte").hidden=true;$("dedans").hidden=false;voir(l);inactif()}catch(e){$("etat").textContent=e.message}};
+$("cle").onclick=()=>{const a="ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";$("clef").textContent=[...crypto.getRandomValues(new Uint8Array(32))].map(b=>a[b%32]).join("")};
+const quand=t=>t?new Date(t).toLocaleString("fr-FR",{dateStyle:"medium",timeStyle:"short"}):"sans date";
+async function sauver(){try{await appel("/admin/ecrire",{etat});return true}catch(e){alert(e.message);return false}}
+function liste(id,cle,titre){const z=$(id);z.textContent="";(etat[cle]||[]).forEach((x,i)=>{const d=el("div","ligne");d.appendChild(el("span",null,titre(x)));const b=el("button",null,"✕");b.onclick=()=>{etat[cle].splice(i,1);sauver();voir()};d.appendChild(b);z.appendChild(d)})}
+function voir(l){$("principes").value=etat.principes||"";$("consignes").value=etat.consignes||"";$("romance").checked=!!etat.romance;$("stop").textContent=etat.stop?"▶ Relancer Ziida":"⛔ Arrêter Ziida";liste("taches","taches",x=>quand(x.q)+" · "+x.t);liste("idees","idees",x=>x);
+if(l){const z=$("securite");z.textContent="";if(!l.rangement)z.textContent="Rangement DONNEES absent : réglages et journal non conservés.";for(const x of (l.securite||[]).slice(-15).reverse())z.appendChild(el("div","ligne",quand(x.date)+" · "+x.texte))}}
+$("stop").onclick=async()=>{etat.stop=!etat.stop;if(!(await sauver()))etat.stop=!etat.stop;voir()};
+$("enreg").onclick=async()=>{Object.assign(etat,{principes:$("principes").value.trim(),consignes:$("consignes").value.trim(),romance:$("romance").checked});if(await sauver())alert("Enregistré.")};
+$("ajout").onclick=()=>{if(!$("tache").value.trim())return;(etat.taches=etat.taches||[]).push({t:$("tache").value.trim(),q:$("quand").value});etat.taches.sort((a,b)=>(a.q||"9").localeCompare(b.q||"9"));sauver();$("tache").value="";voir()};
+$("ics").onclick=()=>{const d=s=>s.replace(/[-:]/g,"")+"00";const ev=(etat.taches||[]).filter(x=>x.q).map((x,i)=>["BEGIN:VEVENT","UID:ziida-"+i+"-"+d(x.q),"DTSTAMP:"+new Date().toISOString().replace(/[-:]|\.\d+/g,""),"DTSTART:"+d(x.q),"SUMMARY:"+x.t.replace(/[,;\\]/g," "),"BEGIN:VALARM","TRIGGER:-PT30M","ACTION:DISPLAY","DESCRIPTION:Rappel","END:VALARM","END:VEVENT"].join("\r\n"));if(!ev.length)return alert("Aucune tâche avec une date.");const a=el("a");a.href=URL.createObjectURL(new Blob([["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Ziida//FR",...ev,"END:VCALENDAR"].join("\r\n")],{type:"text/calendar"}));a.download="nadege.ics";document.body.appendChild(a);a.click();a.remove()};
+async function nadege(q,web){if(!q)return;$("rep").textContent="Nadège réfléchit…";const t=(etat.taches||[]).map(x=>quand(x.q)+" : "+x.t).join("\n")||"aucune";try{const d=await appel("/admin/chat",{messages:[{role:"user",content:"Nous sommes le "+new Date().toLocaleString("fr-FR")+". Mes tâches :\n"+t.slice(0,5000)},{role:"assistant",content:"Compris."},{role:"user",content:q}],web});$("rep").style.whiteSpace="pre-wrap";$("rep").textContent=d.texte}catch(e){$("rep").textContent=e.message}}
+$("nad").onclick=()=>nadege($("dem").value.trim(),false);$("point").onclick=()=>nadege("Fais le point du jour : urgences, programme et conseils.",false);
+$("fin").onclick=()=>nadege("Recherche sur internet des financements ouverts (subventions, prêts) au Burkina Faso pour : "+($("dem").value.trim()||"une entreprise culturelle et numérique")+". Donne les dates limites et les liens.",true);
+$("noter").onclick=()=>{if(!$("idee").value.trim())return;(etat.idees=etat.idees||[]).push($("idee").value.trim());sauver();$("idee").value="";voir()};

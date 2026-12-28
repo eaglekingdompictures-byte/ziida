@@ -2,7 +2,7 @@
 const $=i=>document.getElementById(i);
 const garde=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k)||"";localStorage.setItem(k,v)}catch(e){return""}};
 const lire=(k,d=[])=>{try{return JSON.parse(garde(k))||d}catch(e){return d}};
-const CLES=["zmem","zproj","zskill","zf","zprofil","ztaches","zidees","zjournal","zcomptes","zboutique","zstop"];
+const CLES=["zmem","zproj","zskill","zf","zcomptes","zboutique"];
 const dater=k=>{const d=lire("zdates",{});d[k]=Date.now();garde("zdates",JSON.stringify(d));planifier()};
 const ecrire=(k,v)=>{garde(k,JSON.stringify(v));if(CLES.includes(k))dater(k)};
 let url=garde("zu"),code=garde("zc");

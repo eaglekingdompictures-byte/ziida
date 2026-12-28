@@ -1,9 +1,49 @@
-// Ziida — le « cerveau » (Cloudflare Worker). Liaison Workers AI : AI. Secret : CODE. Facultatifs : GROQ_KEY, TAVILY_KEY. Stockage KV (synchronisation) : DONNEES.
+// Ziida — le « cerveau » (Cloudflare Worker). Liaison Workers AI : AI. Secrets : CODE (site), ADMIN et TOTP (tour de contrôle). Facultatifs : GROQ_KEY, TAVILY_KEY. Stockage KV (synchronisation) : DONNEES.
 const TEXTE = ["@cf/google/gemma-4-26b-a4b-it", "@cf/openai/gpt-oss-120b", "@cf/openai/gpt-oss-20b", "@cf/meta/llama-3.3-70b-instruct-fp8-fast"];
 const CONSIGNE = `Tu es Ziida, assistant africain créé par Roi à Ouagadougou. Réponds en français simple, sauf demande contraire. Sois honnête : dis quand tu ne sais pas, et n'invente ni faits ni sources. Tu peux chercher sur internet : le système le fait quand la demande l'exige ou avec « + » puis « Chercher sur Internet », et te donne alors les résultats. Sans résultats fournis, précise que ton information peut être ancienne. Refuse : nudité et contenu sexuel ; armes, explosifs, drogues, agents dangereux ; imitation d'une personne réelle sans son accord ; arnaques et piratage.`;
 const INTERDIT = /\b(nu|nue|nus|nues|nudit[eé]\w*|nude|naked|topless|porn\w*|sex\w*|seins?|breasts?|genital\w*|g[eé]nita\w*|d[eé]shabill\w*|undress\w*|lingerie|[eé]rot\w*)\b/i;
-const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Content-Type,X-Code", "Access-Control-Allow-Methods": "POST,OPTIONS" };
-const rep = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
+const SITE = "https://ziida.onrender.com", TOUR = "__TOUR__";
+const entetes = o => ({ "Access-Control-Allow-Origin": o || SITE, "Access-Control-Allow-Headers": "Content-Type,X-Code,X-Jeton", "Access-Control-Allow-Methods": "POST,OPTIONS", "Vary": "Origin", "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store" });
+const rep = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "Content-Type": "application/json" } });
+
+// ---- sécurité ----
+const octets = t => new TextEncoder().encode(t);
+const hexa = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join("");
+async function egal(a, b) { // comparaison à durée constante
+  const [x, y] = await Promise.all([a, b].map(async t => new Uint8Array(await crypto.subtle.digest("SHA-256", octets(String(t))))));
+  let d = 0; for (let i = 0; i < x.length; i++) d |= x[i] ^ y[i]; return d === 0;
+}
+async function hmac(cle, donnees, algo = "SHA-256") {
+  const k = await crypto.subtle.importKey("raw", cle, { name: "HMAC", hash: algo }, false, ["sign"]);
+  return crypto.subtle.sign("HMAC", k, donnees);
+}
+function base32(t) {
+  let bits = ""; for (const c of t.toUpperCase().replace(/[^A-Z2-7]/g, "")) bits += "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567".indexOf(c).toString(2).padStart(5, "0");
+  return new Uint8Array((bits.match(/.{8}/g) || []).map(b => parseInt(b, 2)));
+}
+async function totp(secret, pas) { // code à 6 chiffres (Google Authenticator)
+  const m = new DataView(new ArrayBuffer(8)); m.setUint32(4, pas);
+  const h = new Uint8Array(await hmac(base32(secret), m.buffer, "SHA-1")), i = h[19] & 15;
+  return String((((h[i] & 127) << 24) | (h[i + 1] << 16) | (h[i + 2] << 8) | h[i + 3]) % 1e6).padStart(6, "0");
+}
+const jeton = async (env, fin) => fin + "." + hexa(await hmac(octets(env.ADMIN + "|" + env.TOTP), octets(String(fin))));
+const echecs = new Map();
+async function bloque(env, ip) {
+  const e = echecs.get(ip), n = e && e.fin > Date.now() ? e.n : 0;
+  return Math.max(n, env.DONNEES ? +(await env.DONNEES.get("echec:" + ip)) || 0 : 0) >= 5;
+}
+async function lireAdmin(env) { return env.DONNEES ? JSON.parse((await env.DONNEES.get("admin")) || "{}") : {}; }
+async function alerter(env, texte) {
+  if (!env.DONNEES) return;
+  const l = JSON.parse((await env.DONNEES.get("securite")) || "[]"); l.push({ date: new Date().toISOString(), texte });
+  await env.DONNEES.put("securite", JSON.stringify(l.slice(-50)));
+}
+async function rate(env, ip, ou) {
+  const e = echecs.get(ip), n = Math.max(e && e.fin > Date.now() ? e.n : 0, env.DONNEES ? +(await env.DONNEES.get("echec:" + ip)) || 0 : 0) + 1;
+  echecs.set(ip, { n, fin: Date.now() + 900000 });
+  if (env.DONNEES && n <= 5) await env.DONNEES.put("echec:" + ip, String(n), { expirationTtl: 900 });
+  if (n === 1 || n === 5) await alerter(env, (n === 5 ? "Adresse bloquée 15 min après 5 échecs" : "Mauvais code") + " (" + ou + ") — " + ip);
+}
 
 function lire(r) {
   if (!r) return "";
@@ -65,33 +105,16 @@ async function dessiner(env, prompt) {
   return r.image;
 }
 
-export default {
-  async fetch(req, env) {
-    if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
-    if (req.method !== "POST") return rep({ ok: "Le cerveau de Ziida est en marche." });
-    if (!env.CODE || req.headers.get("X-Code") !== env.CODE) return rep({ erreur: "Code d'accès incorrect." }, 401);
-    if (!env.AI) return rep({ erreur: "La liaison « AI » manque dans Cloudflare." }, 500);
-    const chemin = new URL(req.url).pathname;
-    try {
-      const d = await req.json();
-      if (chemin === "/ping") return rep({ ok: true });
-      if (chemin === "/sync") {
-        if (!env.DONNEES) return rep({ absent: true });
-        if (d.etat) { await env.DONNEES.put("etat", JSON.stringify(d.etat)); return rep({ ok: true }); }
-        return rep({ etat: JSON.parse((await env.DONNEES.get("etat")) || "null") });
-      }
-      if (chemin === "/img") {
-        const cle = "img:" + String(d.id || "").slice(0, 80);
-        if (!env.DONNEES) return rep({ absent: true });
-        if (d.data) { await env.DONNEES.put(cle, String(d.data)); return rep({ ok: true }); }
-        return rep({ data: await env.DONNEES.get(cle) });
-      }
-      if (chemin === "/chat") {
+async function discuter(env, d, admin, role) {
         const h = (d.messages || []).slice(-12).filter(m => m.role === "user" || m.role === "assistant")
           .map(m => ({ role: m.role, content: String(m.content).slice(0, 12000) }));
         const dernier = h.length ? h[h.length - 1].content : "";
         const web = d.web === true || BESOIN_WEB.test(dernier);
-        let consigne = CONSIGNE + " Date du jour : " + new Date().toISOString().slice(0, 10) + ".";
+        let consigne = (role || CONSIGNE)
+          + (admin.principes ? "\n\nPrincipes et limites de l'administrateur, à toujours respecter :\n" + admin.principes : "")
+          + (admin.consignes ? "\n\nConsignes de l'administrateur :\n" + admin.consignes : "")
+          + (admin.romance ? "\n\nMode Romance : baisers, étreintes et intimité seulement suggérée sont permis, uniquement entre adultes fictifs et habillés." : "")
+          + " Date du jour : " + new Date().toISOString().slice(0, 10) + ".";
         let trouves = [];
         if (web) {
           trouves = await chercher(env, dernier);
@@ -102,7 +125,36 @@ export default {
         const reponse = await parler(env, [{ role: "system", content: consigne }, ...h]);
         if (trouves.length) reponse.texte += "\n\nSources :\n" + trouves.map((x, i) => `[${i + 1}] ${x.lien}`).join("\n");
         if (trouves.images?.length) reponse.images = trouves.images;
-        return rep(reponse);
+        return reponse;
+}
+
+async function traiter(req, env) {
+    if (req.method !== "POST") return rep({ ok: "Le cerveau de Ziida est en marche." });
+    const chemin = new URL(req.url).pathname, ip = req.headers.get("CF-Connecting-IP") || "?";
+    if (!env.AI) return rep({ erreur: "La liaison « AI » manque dans Cloudflare." }, 500);
+    if (await bloque(env, ip)) return rep({ erreur: "Trop d'essais. Réessayez dans 15 minutes." }, 429);
+    if (+req.headers.get("Content-Length") > 12e6) return rep({ erreur: "Demande trop lourde." }, 413);
+    const estAdmin = chemin.startsWith("/admin/");
+    if (!estAdmin && (!env.CODE || !(await egal(req.headers.get("X-Code") || "", env.CODE)))) { await rate(env, ip, "site"); return rep({ erreur: "Code d'accès incorrect." }, 401); }
+    try {
+      const brut = await req.text();
+      if (brut.length > 12e6) return rep({ erreur: "Demande trop lourde." }, 413);
+      const d = JSON.parse(brut);
+      if (estAdmin) return await tour(req, env, d, chemin, ip);
+      const admin = await lireAdmin(env);
+      if (admin.stop && ["/chat", "/image", "/transcrire"].includes(chemin)) return rep({ erreur: "Ziida est arrêtée par l'administrateur." }, 503);
+      if (chemin === "/chat") return rep(await discuter(env, d, admin));
+      if (chemin === "/ping") return rep({ ok: true });
+      if (chemin === "/sync") {
+        if (!env.DONNEES) return rep({ absent: true });
+        if (d.etat) { const t = JSON.stringify(d.etat); if (t.length > 3e6) return rep({ erreur: "Historique trop lourd." }, 413); await env.DONNEES.put("etat", t); return rep({ ok: true }); }
+        return rep({ etat: JSON.parse((await env.DONNEES.get("etat")) || "null") });
+      }
+      if (chemin === "/img") {
+        const cle = "img:" + String(d.id || "").slice(0, 80);
+        if (!env.DONNEES) return rep({ absent: true });
+        if (d.data) { if (!/^data:image\/(jpeg|png);base64,/.test(d.data) || d.data.length > 4e6) return rep({ erreur: "Image refusée." }, 400); await env.DONNEES.put(cle, String(d.data)); return rep({ ok: true }); }
+        return rep({ data: await env.DONNEES.get(cle) });
       }
       if (chemin === "/image") {
         const p = String(d.prompt || "").slice(0, 1500);
@@ -122,5 +174,39 @@ export default {
       const m = String(e.message || e);
       return rep({ erreur: /neuron|quota|limit|4006|429/i.test(m) ? "Quota gratuit du jour atteint. Réessayez demain." : "Le relais a échoué : " + m.slice(0, 200) }, 502);
     }
+}
+
+// ---- tour de contrôle : code administrateur + code à 6 chiffres ----
+async function tour(req, env, d, chemin, ip) {
+  if (!env.ADMIN || env.ADMIN.length < 12 || !env.TOTP || base32(env.TOTP).length < 16) return rep({ erreur: "Tour fermée : ajoutez les secrets ADMIN (12 caractères au moins) et TOTP dans Cloudflare." }, 503);
+  if (env.ADMIN === env.CODE) return rep({ erreur: "Tour fermée : ADMIN doit être différent de CODE." }, 503);
+  if (chemin === "/admin/entrer") {
+    const pas = Math.floor(Date.now() / 30000);
+    let bon = false; for (const k of [-1, 0, 1]) if (await egal(String(d.totp || ""), await totp(env.TOTP, pas + k))) bon = true;
+    if (!(await egal(String(d.admin || ""), env.ADMIN)) || !bon) { await rate(env, ip, "tour"); return rep({ erreur: "Accès refusé." }, 401); }
+    await alerter(env, "Entrée dans la tour — " + ip);
+    return rep({ jeton: await jeton(env, Date.now() + 1800000) });
+  }
+  const j = req.headers.get("X-Jeton") || "", fin = +j.split(".")[0];
+  if (!(fin > Date.now()) || !(await egal(j, await jeton(env, fin)))) return rep({ erreur: "Session terminée : reconnectez-vous." }, 401);
+  if (chemin === "/admin/lire") return rep({ etat: await lireAdmin(env), securite: env.DONNEES ? JSON.parse((await env.DONNEES.get("securite")) || "[]") : [], rangement: !!env.DONNEES });
+  if (chemin === "/admin/ecrire") {
+    if (!env.DONNEES) return rep({ erreur: "Ajoutez d'abord le rangement DONNEES dans Cloudflare." }, 503);
+    const t = JSON.stringify(d.etat || {}); if (t.length > 500000) return rep({ erreur: "Trop de données." }, 413);
+    await env.DONNEES.put("admin", t); return rep({ ok: true });
+  }
+  if (chemin === "/admin/chat") return rep(await discuter(env, d, await lireAdmin(env), CONSIGNE + " Ici tu es Nadège, assistante de l'administrateur : rien n'est envoyé, publié ou payé sans son accord."));
+  return rep({ erreur: "Demande inconnue." }, 404);
+}
+
+export default {
+  async fetch(req, env) {
+    const origine = req.headers.get("Origin"), chemin = new URL(req.url).pathname;
+    const attendue = chemin.startsWith("/admin/") ? TOUR : SITE;
+    if (origine && origine !== attendue && req.method !== "GET") return rep({ erreur: "Origine refusée." }, 403);
+    if (req.method === "OPTIONS") return new Response(null, { headers: entetes(origine) });
+    const r = await traiter(req, env), h = new Headers(r.headers);
+    for (const [k, v] of Object.entries(entetes(origine))) h.set(k, v);
+    return new Response(r.body, { status: r.status, headers: h });
   }
 };

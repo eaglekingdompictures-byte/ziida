@@ -136,7 +136,7 @@ e("📁 Projets",projets);e("📘 Savoir-faire",savoirs);e("🧠 Mémoire",memoi
 let invite=null;addEventListener("beforeinstallprompt",e=>{e.preventDefault();invite=e});
 async function installer(veut){const ua=navigator.userAgent,ici=/Android/i.test(ua)?"android":/Macintosh/i.test(ua)&&!navigator.maxTouchPoints?"mac":/Windows/i.test(ua)?"windows":"";if(invite&&veut===ici){invite.prompt();await invite.userChoice;invite=null;return}
 alert({android:"Sur Android : ouvrez ce site dans Chrome, menu ⋮ puis « Installer l'application ».",windows:"Sur Windows : ouvrez ce site dans Chrome ou Edge, puis l'icône d'installation dans la barre d'adresse (ou menu ⋮ puis « Installer Ziida »).",iphone:"Sur iPhone : ouvrez ce site dans Safari, bouton Partager, puis « Sur l'écran d'accueil ».",mac:"Sur Mac : Safari, menu Fichier puis « Ajouter au Dock »."}[veut])}
-const VERSION="8";
+const VERSION="9";
 async function derniereVersion(){const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});return (await r.json()).version}
 async function mettreAJour(){try{if(window.caches)for(const k of await caches.keys())await caches.delete(k);const g=await navigator.serviceWorker?.getRegistration();if(g)await g.update();for(const f of ["./","style.css","base.js","chat.js","rubriques.js"])await fetch(f,{cache:"reload"})}catch(e){}location.reload()}
 $("maj").onclick=mettreAJour;
@@ -152,7 +152,7 @@ $("q").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey&&innerWidth>760){e.preventD
 $("fich").onchange=$("photo").onchange=e=>{versChat();if(!$("fil").querySelector(".col")||$("fil").querySelector("h1"))$("fil").textContent="";joindre(e)};
 $("neuf").onclick=()=>{temporaire=false;nouveau()};$("burger").onclick=e=>{e.stopPropagation();$("cote").classList.toggle("ouvert")};$("centre").onclick=fermerCote;
 $("regl").onclick=()=>{$("url").value=url;$("code").value=code;$("etat").textContent=etatSync;$("voix").textContent="";for(const v of voixFr())$("voix").add(new Option(v.name,v.name));$("vit").value=garde("zr")||"1";$("dr").showModal()};
-$("fermer").onclick=()=>$("dr").close();$("voix").onchange=()=>garde("zv",$("voix").value);$("vit").onchange=()=>garde("zr",$("vit").value);if(synth)synth.getVoices();
+$("fermer").onclick=()=>$("dr").close();$("oublier").onclick=()=>{code="";garde("zc","");$("code").value="";$("etat").textContent="Code effacé de cet appareil."};$("voix").onchange=()=>garde("zv",$("voix").value);$("vit").onchange=()=>garde("zr",$("vit").value);if(synth)synth.getVoices();
 $("ok").onclick=async()=>{let u=$("url").value.trim().replace(/\/+$/,"");if(u&&!/^https?:\/\//.test(u))u="https://"+u;if(!/^https:\/\/[^/]+\.workers\.dev$/.test(u)){$("etat").textContent="L'adresse doit finir par .workers.dev";return}url=u;code=$("code").value.trim();garde("zu",url);garde("zc",code);$("etat").textContent="Test…";try{await appel("/ping",{});$("etat").textContent="✅ Cerveau connecté.";await synchroniser();$("etat").textContent="✅ Cerveau connecté. "+etatSync}catch(e){$("etat").textContent=e.message}};
 apresSync=()=>{relire();navigation();const c=conv();if(c&&!occupe&&!$("pied").hidden&&!(lecteur&&$("fil").querySelector(".lec")))rendre(c.msgs)};
 nouveau();verifier();synchroniser();
