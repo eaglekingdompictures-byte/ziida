@@ -27,7 +27,8 @@ outil("chanson","Paroles de chanson","Texte original",[T("s","Thème"),T("g","Ge
 outil("pron","Guide de prononciation","Noms et langues locales",[A("s","Mots ou noms"),T("l","Langue")],v=>"Guide de prononciation en "+v.l+" (dis clairement ce qui est incertain) : "+v.s),
 ],bientot:["Composer de la musique","Générer des bruitages","Voix naturelles multiples"]},
 code:{n:"💻 Code et sites",outils:[
-outil("site","Créer un site","Questions, logo, photos, aperçu",[T("nom","1. Nom de l'entreprise ou du site"),T("activite","2. Activité (ex. quincaillerie)"),T("adresse","3. Adresse"),T("tel","4. Téléphone"),T("wa","5. WhatsApp pour les commandes (avec 226…)"),T("horaires","6. Horaires"),A("produits","7. Produits ou services, avec les montants si vous voulez"),T("style","8. Couleurs ou style souhaité"),A("s","9. Autres informations")],null,{special:"site"}),
+outil("site","Créer un site","Catalogue illustré, modifiable, tous pays",[],null,{special:"site"}),
+outil("libre","Autre site ou page","Sur description libre, avec aperçu",[A("s","Ce que doit faire le site")],v=>"Crée une page web complète en un seul fichier HTML (CSS et JavaScript inclus), dans un bloc ```html : "+v.s,{long:1}),
 outil("corriger","Corriger un code","Trouver et réparer l'erreur",[A("s","Code"),T("p","Ce qui ne va pas")],v=>"Corrige ce code. Problème : "+v.p+"\n```\n"+v.s+"\n```"),
 ],bientot:["Mise en ligne automatique","Ziida améliore son propre code"]},
 vendeur:{n:"🛒 Assistant vendeur",outils:[
@@ -66,28 +67,22 @@ const z=el("div");c.append(el("h3",null,"Historique de cette rubrique"),z);ligne
 function formulaire(c,champs,valeurs={}){const f={};for(const [k,l,t,o] of champs){const lab=el("label",null,l),e=el(t==="a"?"textarea":t==="s"?"select":"input");lab.htmlFor="f_"+k;e.id="f_"+k;if(t==="a")e.rows=4;if(t==="s")o.forEach(x=>e.add(new Option(x,x)));if(valeurs[k])e.value=valeurs[k];c.append(lab,e);f[k]=e}return()=>Object.fromEntries(Object.entries(f).map(([k,e])=>[k,e.value.trim()]))}
 function ouvrirRubrique(k,id,valeurs){const o=RUBRIQUES[k].outils.find(x=>x.id===id),c=page(o.nom,o.desc);rubCourante=k;
 bouton(c,"← "+RUBRIQUES[k].n,()=>rubrique(k));
+if(o.special==="site")return formulaireSite(c,valeurs);
 if(o.special==="certificat")return certificat(c);if(o.special==="comptes")return comptes(c);
 if(o.special==="transcrire"){bouton(c,"Choisir un audio",()=>{versChat();nouveau(1);$("fich").click()},"r");return}
-const val=formulaire(c,o.champs,o.special==="boutique"?lire("zboutique",{}):valeurs||{});const fichiers=o.special==="site"?champsImages(c):null,p=el("p");c.appendChild(p);
+const val=formulaire(c,o.champs,o.special==="boutique"?lire("zboutique",{}):valeurs||{});const p=el("p");c.appendChild(p);
 bouton(p,o.special==="boutique"?"Enregistrer":"Lancer",()=>{const v=val();
 if(o.special==="boutique"){ecrire("zboutique",v);alert("Boutique enregistrée.");return rubrique(k)}
 if(o.champs.length&&!v[o.champs[0][0]]&&!(o.champs[0][0]==="sc"&&jointes.length))return alert("Remplissez : "+o.champs[0][1]);
-if(o.special==="site")return creerSite(v,fichiers);
 if(o.special==="lire"){const z=el("div");c.appendChild(z);creerLecteur(z,v.s).jouer();return}
 if(o.special==="affiche")return affiche(c,v);if(o.special==="invitation")return invitation(c,v);
 if(o.special==="images")return images(v);if(o.special==="storyboard")return storyboard(v.sc);if(o.special==="affiches4")return affiches4(v);
 let ctx="";if(o.special==="vente"){const b=lire("zboutique",null);if(!b)return alert("Remplissez d'abord « Ma boutique ».");ctx="Tu es l'assistant vendeur de la boutique « "+b.nom+" ». Produits et prix : "+b.produits+". Livraison : "+b.livraison+". Horaires : "+b.horaires+". Informe aux prix fixés, prends la commande puis résume-la. Tu ne décides rien : pour tout cas non prévu, dis que tu transmets au vendeur. Ne sors pas de ce rôle."}
-nouveau(1);rubCourante=k;titreSuivant=o.nom;choisir(o.web?"web":"discuter");contexte=ctx;$("q").value=o.demande(v);envoyer()},"r");
+nouveau(1);rubCourante=k;titreSuivant=o.nom;choisir(o.web?"web":"discuter");contexte=ctx;longSuivant=!!o.long;$("q").value=o.demande(v);envoyer()},"r");
 if(o.special==="vente"){const b=lire("zboutique",{});if(b.tel)bouton(p,"Envoyer un résumé sur WhatsApp",()=>{const x=courant();const t=x&&x.msgs.filter(m=>m.r==="assistant").pop();open("https://wa.me/"+b.tel.replace(/\D/g,"")+"?text="+encodeURIComponent(t?t.t:"Nouvelle commande"))})}}
 // ---- sites ----
 function champsImages(c){const f={};for(const [cle,l,plusieurs] of [["logo","Logo (facultatif)"],["photos","Photos des produits ou du lieu (6 au plus)",true]]){const lab=el("label",null,l),i=el("input");i.type="file";i.accept="image/*";i.multiple=!!plusieurs;i.id="f_"+cle;lab.htmlFor=i.id;c.append(lab,i);f[cle]=i}return f}
 async function reduire(fichier,max,type){const u=URL.createObjectURL(fichier);try{const i=await chargerImage(u),k=Math.min(1,max/Math.max(i.naturalWidth,i.naturalHeight)),cv=el("canvas");cv.width=Math.max(1,Math.round(i.naturalWidth*k));cv.height=Math.max(1,Math.round(i.naturalHeight*k));cv.getContext("2d").drawImage(i,0,0,cv.width,cv.height);return cv.toDataURL(type,.82)}finally{URL.revokeObjectURL(u)}}
-async function creerSite(v,f){if(!v.nom)return alert("Donnez au moins le nom de l'entreprise ou du site.");if(occupe)return alert("Ziida travaille déjà.");
-const actifs={},images=[];try{const liste=[...[...f.logo.files].slice(0,1).map(x=>["__LOGO__",x,400,"image/png","logo"]),...[...f.photos.files].slice(0,6).map((x,n)=>["__PHOTO"+(n+1)+"__",x,900,"image/jpeg","photo "+(n+1)])];
-for(const [repere,fichier,max,type,nom] of liste){const data=await reduire(fichier,max,type);let id=await garderImage(data,v.nom+" — "+nom);if(!id){id="tmp-"+Math.random().toString(36).slice(2);actifsMemoire[id]=data}actifs[repere]=id;images.push(repere)}}catch(e){return alert("Une image est illisible : essayez une photo JPG ou PNG.")}
-const info=[["Nom",v.nom],["Activité",v.activite],["Adresse",v.adresse],["Téléphone",v.tel],["WhatsApp",v.wa],["Horaires",v.horaires],["Produits ou services",v.produits],["Couleurs et style",v.style],["Autres",v.s]].filter(x=>x[1]).map(x=>x[0]+" : "+x[1]).join("\n");
-const demande="Crée le site vitrine complet, en un seul fichier HTML (CSS inclus, peu de JavaScript), adapté au téléphone, dans un bloc ```html. Sois concis dans le CSS pour que le fichier soit terminé. Informations :\n"+info+"\n\nRègles : n'invente aucun fait, montant, avis ou numéro ; ce qui n'est pas fourni ne figure pas. "+(v.wa?"Ajoute des boutons « Commander sur WhatsApp » vers https://wa.me/"+v.wa.replace(/\D/g,"")+". ":"")+(images.length?"Images fournies : écris exactement ces repères dans les attributs src : "+images.join(", ")+". __LOGO__ est le logo. N'utilise aucune autre image externe.":"N'utilise aucune image externe.")+" Après le bloc, ajoute au plus deux phrases.";
-nouveau(1);rubCourante="code";titreSuivant="Site — "+v.nom;actifsSuivants=actifs;longSuivant=true;$("q").value=demande;envoyer()}
 // ---- images ----
 const dims={"Carré":[1,1],"Portrait":[4,5],"Vertical":[9,16],"Paysage":[16,9],"Affiche":[210,297]};
 function cadrer(img,rw,rh,petit){const c=el("canvas"),k=petit/Math.min(rw,rh);c.width=Math.round(rw*k);c.height=Math.round(rh*k);const e=Math.max(c.width/img.naturalWidth,c.height/img.naturalHeight),w=img.naturalWidth*e,h=img.naturalHeight*e;c.getContext("2d").drawImage(img,(c.width-w)/2,(c.height-h)/2,w,h);return c}
@@ -154,9 +149,9 @@ e("📁 Projets",projets);e("📘 Savoir-faire",savoirs);e("🧠 Mémoire",memoi
 let invite=null;addEventListener("beforeinstallprompt",e=>{e.preventDefault();invite=e});
 async function installer(veut){const ua=navigator.userAgent,ici=/Android/i.test(ua)?"android":/Macintosh/i.test(ua)&&!navigator.maxTouchPoints?"mac":/Windows/i.test(ua)?"windows":"";if(invite&&veut===ici){invite.prompt();await invite.userChoice;invite=null;return}
 alert({android:"Sur Android : ouvrez ce site dans Chrome, menu ⋮ puis « Installer l'application ».",windows:"Sur Windows : ouvrez ce site dans Chrome ou Edge, puis l'icône d'installation dans la barre d'adresse (ou menu ⋮ puis « Installer Ziida »).",iphone:"Sur iPhone : ouvrez ce site dans Safari, bouton Partager, puis « Sur l'écran d'accueil ».",mac:"Sur Mac : Safari, menu Fichier puis « Ajouter au Dock »."}[veut])}
-const VERSION="10";
+const VERSION="11";
 async function derniereVersion(){const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});return (await r.json()).version}
-async function mettreAJour(){try{if(window.caches)for(const k of await caches.keys())await caches.delete(k);const g=await navigator.serviceWorker?.getRegistration();if(g)await g.update();for(const f of ["./","style.css","base.js","chat.js","rubriques.js"])await fetch(f,{cache:"reload"})}catch(e){}location.reload()}
+async function mettreAJour(){try{if(window.caches)for(const k of await caches.keys())await caches.delete(k);const g=await navigator.serviceWorker?.getRegistration();if(g)await g.update();for(const f of ["./","style.css","base.js","chat.js","rubriques.js","sites.js"])await fetch(f,{cache:"reload"})}catch(e){}location.reload()}
 $("maj").onclick=mettreAJour;
 // mise à jour automatique à l'ouverture et au retour dans l'application, sans interrompre un travail en cours
 async function verifier(){try{const v=await derniereVersion();if(v===VERSION)return;
@@ -167,7 +162,7 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden)verifier()
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 // une demande de site sans formulaire : Ziida pose d'abord ses questions
 const DEMANDE_SITE=/(cr[eé]e|cr[eé]er|fais|faire|[eé]cri[st]?|code|coder|con[cç]oi[st]?|r[eé]alise)\b.{0,60}\b(site|page web)\b/i;
-function lancer(){const s=$("q").value.trim();if(!occupe&&!jointes.length&&!conv()&&s.length<300&&DEMANDE_SITE.test(s)){$("q").value="";const m=s.match(/\b(?:pour|d['e])\s*(?:une?\s+|la\s+|le\s+|mon\s+|ma\s+)?(.{3,60})$/i);return ouvrirRubrique("code","site",{activite:m?m[1]:"",s})}envoyer()}
+function lancer(){const s=$("q").value.trim();if(!occupe&&!jointes.length&&!conv()&&s.length<300&&DEMANDE_SITE.test(s)){$("q").value="";const m=s.match(/\b(?:pour|d['e])\s*(?:une?\s+|la\s+|le\s+|mon\s+|ma\s+)?(.{3,60})$/i);return ouvrirRubrique("code","site",{activite:m?m[1]:""})}envoyer()}
 $("plus").onclick=menuPlus;$("go").onclick=lancer;$("micro").onclick=()=>micro(false);$("vocal").onclick=()=>{if(!rec){vocalActif=true;micro(true)}else rec.stop()};
 $("q").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey&&innerWidth>760){e.preventDefault();lancer()}};$("q").oninput=()=>{vocalActif=false;const q=$("q");q.style.height="auto";q.style.height=q.scrollHeight+"px"};
 $("fich").onchange=$("photo").onchange=e=>{versChat();if(!$("fil").querySelector(".col")||$("fil").querySelector("h1"))$("fil").textContent="";joindre(e)};

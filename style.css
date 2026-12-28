@@ -45,3 +45,4 @@ dialog{background:var(--carte);color:inherit;border:1px solid #8a0f1f;border-rad
 .lec select{width:auto;max-width:100%}
 dialog.apercu{width:96vw;max-width:96vw;height:92vh;max-height:92vh;padding:10px}dialog.apercu[open]{display:flex;flex-direction:column;gap:8px}dialog.apercu iframe{flex:1;width:100%;border:0;border-radius:10px;background:#fff;margin:0 auto}
 .quand{display:block;font-size:11px;color:var(--gris)}details{margin:8px 0}summary{cursor:pointer;font-weight:600}
+.art img{width:100%;aspect-ratio:4/3;object-fit:cover;background:var(--haut);margin:0 0 4px}.art textarea{min-height:56px}
