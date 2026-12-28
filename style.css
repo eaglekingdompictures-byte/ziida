@@ -43,3 +43,5 @@ dialog{background:var(--carte);color:inherit;border:1px solid #8a0f1f;border-rad
 @media(max-width:760px){#cote{position:fixed;inset:0 auto 0 0;z-index:5;transform:translateX(-101%);transition:.2s}#cote.ouvert{transform:none;box-shadow:0 0 0 100vw rgba(0,0,0,.55)}#burger{display:block}}
 .illus{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.illus a{width:200px;color:var(--gris);font-size:12px;text-decoration:none}.illus img{width:200px;height:130px;object-fit:cover;margin:0}
 .lec select{width:auto;max-width:100%}
+dialog.apercu{width:96vw;max-width:96vw;height:92vh;max-height:92vh;padding:10px}dialog.apercu[open]{display:flex;flex-direction:column;gap:8px}dialog.apercu iframe{flex:1;width:100%;border:0;border-radius:10px;background:#fff;margin:0 auto}
+.quand{display:block;font-size:11px;color:var(--gris)}details{margin:8px 0}summary{cursor:pointer;font-weight:600}

@@ -32,7 +32,7 @@ let minuterie=null,enSync=false,etatSync="",apresSync=()=>{};
 function planifier(){clearTimeout(minuterie);minuterie=setTimeout(synchroniser,3000)}
 function fusionner(a,b){const supp=[...new Set([...(a.supp||[]),...(b.supp||[])])].slice(-500);const par=new Map();
 for(const c of [...(b.convs||[]),...(a.convs||[])]){const x=par.get(c.id);if(!x||(c.maj||0)>(x.maj||0))par.set(c.id,c)}
-const convs=[...par.values()].filter(c=>!supp.includes(c.id)).sort((x,y)=>(y.maj||0)-(x.maj||0)||String(y.id).localeCompare(String(x.id))).slice(0,80);
+const convs=[...par.values()].filter(c=>!supp.includes(c.id)).sort((x,y)=>(y.maj||0)-(x.maj||0)||String(y.id).localeCompare(String(x.id))).slice(0,500);
 const cles={},dates={};for(const k of CLES){const da=(a.dates||{})[k]||0,db=(b.dates||{})[k]||0,va=(a.cles||{})[k],vb=(b.cles||{})[k];const prendA=va!==undefined&&(vb===undefined||da>=db);cles[k]=prendA?va:vb;dates[k]=prendA?da:db}
 const imgs=new Map();for(const i of [...(b.imgs||[]),...(a.imgs||[])])if(!supp.includes(i.id))imgs.set(i.id,i);
 return{supp,convs,cles,dates,imgs:[...imgs.values()].sort((x,y)=>x.id.localeCompare(y.id)).slice(-200)}}
