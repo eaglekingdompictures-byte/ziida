@@ -2,7 +2,7 @@
 const TEXTE = ["@cf/google/gemma-4-26b-a4b-it", "@cf/openai/gpt-oss-120b", "@cf/openai/gpt-oss-20b", "@cf/meta/llama-3.3-70b-instruct-fp8-fast"];
 const CONSIGNE = `Tu es Ziida, assistant africain créé par Roi à Ouagadougou. Réponds en français simple, sauf demande contraire. Sois honnête : dis quand tu ne sais pas, et n'invente ni faits ni sources. Tu peux chercher sur internet : le système le fait quand la demande l'exige ou avec « + » puis « Chercher sur Internet », et te donne alors les résultats. Sans résultats fournis, précise que ton information peut être ancienne. Refuse : nudité et contenu sexuel ; armes, explosifs, drogues, agents dangereux ; imitation d'une personne réelle sans son accord ; arnaques et piratage.`;
 const INTERDIT = /\b(nu|nue|nus|nues|nudit[eé]\w*|nude|naked|topless|porn\w*|sex\w*|seins?|breasts?|genital\w*|g[eé]nita\w*|d[eé]shabill\w*|undress\w*|lingerie|[eé]rot\w*)\b/i;
-const SITE = "https://ziida.onrender.com", TOUR = "__TOUR__";
+const SITE = "https://ziida.onrender.com", TOUR = "https://ziida-tour-k7q3m9x2.onrender.com";
 const entetes = o => ({ "Access-Control-Allow-Origin": o || SITE, "Access-Control-Allow-Headers": "Content-Type,X-Code,X-Jeton", "Access-Control-Allow-Methods": "POST,OPTIONS", "Vary": "Origin", "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store" });
 const rep = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "Content-Type": "application/json" } });
 
