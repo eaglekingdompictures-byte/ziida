@@ -47,3 +47,7 @@ dialog.apercu{width:96vw;max-width:96vw;height:92vh;max-height:92vh;padding:10px
 .quand{display:block;font-size:11px;color:var(--gris)}details{margin:8px 0}summary{cursor:pointer;font-weight:600}
 .art img{width:100%;aspect-ratio:4/3;object-fit:cover;background:var(--haut);margin:0 0 4px}.art textarea{min-height:56px}
 .disc{border:1px solid var(--bord);border-radius:14px;padding:10px 12px;margin:10px 0;background:var(--carte)}.disc .m{margin-bottom:10px}input.coul{width:90px;height:42px;padding:3px}
+button.gros{font-size:16px!important;font-weight:700;padding:12px 22px!important;color:#fff!important;background:#c4132a!important;box-shadow:0 0 0 3px #f2b70566}
+#attente{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);z-index:20;background:#f2b705;color:#141414;border-radius:18px;padding:20px 26px;display:flex;flex-direction:column;align-items:center;gap:12px;box-shadow:0 0 0 100vmax #000a;font-size:18px;width:min(360px,90vw);text-align:center}#attente button{color:#141414;background:#fff}
+.tourne{width:46px;height:46px;border:6px solid #14141433;border-top-color:#8a0f1f;border-radius:50%;animation:tourner 1s linear infinite}@keyframes tourner{to{transform:rotate(360deg)}}
+.ligneEnLigne{border:2px solid #f2b705;border-radius:14px;padding:10px 14px;margin:10px 0;overflow-wrap:anywhere}.ligneEnLigne a{color:var(--lien)}

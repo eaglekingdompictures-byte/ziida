@@ -128,6 +128,14 @@ async function discuter(env, d, admin, role) {
         return reponse;
 }
 
+// ---- sites des clients, mis en ligne ----
+// « sandbox » : un site publié ne partage jamais l'origine du cerveau
+const PAGE = { "Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": "sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation allow-top-navigation-to-custom-protocols", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "Cache-Control": "no-cache" };
+async function montrerSite(env, nom) {
+  const html = env.DONNEES && !(await lireAdmin(env)).stop ? await env.DONNEES.get("site:" + nom) : null;
+  return html ? new Response(html, { headers: PAGE }) : new Response("<!doctype html><meta charset=utf-8><title>Introuvable</title><p>Ce site n'est pas en ligne.</p>", { status: 404, headers: PAGE });
+}
+
 async function traiter(req, env) {
     if (req.method !== "POST") return rep({ ok: "Le cerveau de Ziida est en marche." });
     const chemin = new URL(req.url).pathname, ip = req.headers.get("CF-Connecting-IP") || "?";
@@ -145,6 +153,18 @@ async function traiter(req, env) {
       if (admin.stop && ["/chat", "/image", "/transcrire"].includes(chemin)) return rep({ erreur: "Ziida est arrêtée par l'administrateur." }, 503);
       if (chemin === "/chat") return rep(await discuter(env, d, admin));
       if (chemin === "/ping") return rep({ ok: true });
+      if (chemin === "/publier") {
+        const nom = String(d.nom || "");
+        if (!/^[a-z0-9-]{3,60}$/.test(nom)) return rep({ erreur: "Adresse de site refusée." }, 400);
+        if (!env.DONNEES) return rep({ absent: true });
+        if (d.retirer) { await env.DONNEES.delete("site:" + nom); return rep({ ok: true }); }
+        if (admin.stop) return rep({ erreur: "Ziida est arrêtée par l'administrateur." }, 503);
+        const html = String(d.html || "");
+        if (!/^<!doctype html>/i.test(html) || html.length > 8e6) return rep({ erreur: "Site trop lourd ou illisible." }, 400);
+        await env.DONNEES.put("site:" + nom, html);
+        await alerter(env, "Site mis en ligne : " + nom);
+        return rep({ ok: true });
+      }
       if (chemin === "/sync") {
         if (!env.DONNEES) return rep({ absent: true });
         if (d.etat) { const t = JSON.stringify(d.etat); if (t.length > 10e6) return rep({ erreur: "Historique trop lourd." }, 413); await env.DONNEES.put("etat", t); return rep({ ok: true }); }
@@ -202,6 +222,8 @@ async function tour(req, env, d, chemin, ip) {
 export default {
   async fetch(req, env) {
     const origine = req.headers.get("Origin"), chemin = new URL(req.url).pathname;
+    const site = req.method === "GET" && chemin.match(/^\/s\/([a-z0-9-]{3,60})$/);
+    if (site) return montrerSite(env, site[1]);
     const attendue = chemin.startsWith("/admin/") ? TOUR : SITE;
     if (origine && origine !== attendue && req.method !== "GET") return rep({ erreur: "Origine refusée." }, 403);
     if (req.method === "OPTIONS") return new Response(null, { headers: entetes(origine) });
