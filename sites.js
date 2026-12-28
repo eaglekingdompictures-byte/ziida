@@ -17,12 +17,15 @@ const PAIEMENTS=[["om","Numéro Orange Money"],["moov","Numéro Moov Money"],["p
 const RECEPTION=["Ne pas afficher","Retrait sur place","Livraison, paiement à la réception","Livraison après paiement","Retrait sur place ou livraison"];
 const LIVRAISON=[["zone","Zones livrées"],["frais","Frais de livraison"],["delai","Délai de livraison"]];
 function formulaireSite(c,valeurs={},fichiers){
+if(sites().length)bouton(c,"🌐 Mes sites déjà créés ("+sites().length+")",mesSites,"r");
 c.appendChild(el("p",null,"Obligatoire (*) : le nom, et soit l'activité, soit la liste de vos produits ou services. Tout le reste est facultatif."));
 const val=formulaire(c,[S("type","Type de site",TYPES),S("pays","Pays",PAYS.map(p=>p[0])),T("nom","Nom *"),T("activite","Activité * (ex. quincaillerie)"),A("produits","Produits ou services (facultatif), séparés par des virgules ou des lignes. Sans liste, Ziida en propose."),T("adresse","Adresse et ville (facultatif)"),T("tel","Téléphones, séparés par / (facultatif)"),T("wa","WhatsApp pour les commandes (facultatif)"),T("email","E-mail (facultatif)"),T("horaires","Horaires (facultatif)"),S("reception","Comment vos clients reçoivent-ils leur commande ? (facultatif)",RECEPTION),...LIVRAISON.map(([k,l])=>T(k,l+" (facultatif)")),...PAIEMENTS.map(([k,l])=>T(k,l+" (facultatif, affiché sur votre site)")),S("fond","Thème à l'ouverture du site",["Clair","Sombre"]),A("s","Autres informations (facultatif)")],valeurs);
 const cs=COULEURS_SITE.map(([k,l,d])=>champCouleur(c,k,l,valeurs[k]||d));
 const f=fichiers||champsImages(c),p=el("p");if(fichiers){c.appendChild(el("p","bientot","Votre logo et vos photos déjà choisis sont conservés."))}c.appendChild(p);
 bouton(p,"Créer mon site",()=>{const v=val();COULEURS_SITE.forEach(([k],i)=>v[k]=cs[i].value);const manque=[];if(!v.nom)manque.push("le nom");if(!v.activite&&!v.produits)manque.push("l'activité ou la liste des produits");if(manque.length)return alert("Avant de lancer, renseignez : "+manque.join(" et ")+".");creerSite(v,f)},"r");
-const l=sites();if(l.length){c.appendChild(el("h3",null,"Mes sites"));for(const s of l){const d=el("div","ligne");d.appendChild(el("span",null,s.nom+" — "+quand(s.date)));bouton(d,"Modifier",()=>editeur(s.id));bouton(d,"Aperçu",()=>voirSite(s.id));bouton(d,"✕",()=>{if(confirm("Supprimer ce site ?")){ecrire("zsites",sites().filter(x=>x.id!==s.id));ouvrirRubrique("code","site")}});c.appendChild(d)}}}
+}
+function listeSites(c){for(const s of sites()){const d=el("div","ligne");d.appendChild(el("span",null,s.nom+" — "+quand(s.date)));bouton(d,"Modifier",()=>editeur(s.id),"r");bouton(d,"Aperçu",()=>voirSite(s.id));bouton(d,"✕",()=>{if(confirm("Supprimer ce site ?")){ecrire("zsites",sites().filter(x=>x.id!==s.id));mesSites()}});c.appendChild(d)}}
+function mesSites(){rubCourante="code";const c=page("Mes sites","Tous les sites que vous avez créés sur cet appareil.");bouton(c,"＋ Créer un site",()=>ouvrirRubrique("code","site"));if(!sites().length)c.appendChild(el("p",null,"Aucun site pour le moment."));listeSites(c)}
 const decouperProduits=t=>String(t||"").split(/[\n;•]+|,(?!\d)|(?<!\d),/).map(x=>x.trim().replace(/\.$/,"")).filter(Boolean).slice(0,30);
 function separer(ligne){const m=ligne.match(/^(.*?)\s*(?:[-–:=]|à)?\s+(\d[\d\s.,]*\s*(?:F\s?CFA|FCFA|CFA|F|€|\$)?)$/i);return m&&m[1]&&(/CFA|F$|€|\$/i.test(m[2])||m[2].replace(/\D/g,"").length>=3)?{nom:m[1].trim(),montant:m[2].trim()}:{nom:ligne,montant:""}}
 function lireJSON(t){try{return JSON.parse(t.slice(t.indexOf("{"),t.lastIndexOf("}")+1))}catch(e){}
@@ -86,7 +89,7 @@ const barre=el("div","a");c.appendChild(barre);
 const demander=()=>{const q=$("qSite");if(q){q.scrollIntoView({block:"center"});q.focus()}};
 bouton(barre,"👁 Aperçu",()=>voirSite(id,demander),"r");bouton(barre,"💬 Améliorer avec Ziida",demander);
 bouton(barre,"Télécharger le site",async()=>fichierTexte(await pageSite(sites().find(x=>x.id===id)),"site.html","text/html"));
-bouton(barre,"← Mes sites",()=>ouvrirRubrique("code","site"));
+bouton(barre,"← Mes sites",mesSites);
 const etat=el("p","bientot");etat.id="etatSite";c.appendChild(etat);
 if(s.incomplet){const z=el("p",null,"Les descriptions n'ont pas pu être rédigées. ");c.appendChild(z);bouton(z,"↻ Relancer la rédaction",async b=>{if(occupe)return;b.disabled=true;const ac=new AbortController();occuper(ac);const siens=s.articles.map(a=>({nom:a.nom,montant:a.montant}));const{d,panne}=await rediger(s.incomplet,siens,ac.signal,()=>{});occuper(null);if(!d){b.disabled=false;return alert(panne)}maj(x=>{x.slogan=texte(d.slogan,160);x.apropos=texte(d.apropos,600);x.articles.forEach((a,i)=>{const n=d.articles[i]||{};a.categorie=texte(n.categorie,40);a.description=texte(n.description,200);a.visuel=texte(n.visuel||a.nom,200)});delete x.incomplet});editeur(id)},"r")}
 zoneDiscussion(c,id);c.appendChild(el("h3",null,"Ou modifiez à la main"));

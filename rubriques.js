@@ -125,13 +125,13 @@ async function bibliotheque(){const c=page("Bibliothèque","Vos images, gardées
 // ---- historique par rubrique ----
 const NOMS=()=>({"":"💬 Discussions",...Object.fromEntries(Object.entries(RUBRIQUES).map(([k,r])=>[k,r.n]))});
 async function lignesHistorique(z,k){const images=(await listeImages()).filter(i=>(i.rub||"images")===k);
-const l=[...convs.filter(x=>(x.rub||"")===k).map(x=>({t:+x.date||+x.id,titre:x.titre,ouvrir:()=>ouvrirConv(x.id)})),...images.map(i=>({t:Date.parse(i.date)||0,titre:"🖼 "+i.legende.slice(0,60),img:i}))].sort((a,b)=>b.t-a.t);
+const l=[...(k==="code"?sites().map(s=>({t:+s.date,titre:"🌐 Site — "+s.nom,ouvrir:()=>editeur(s.id)})):[]),...convs.filter(x=>(x.rub||"")===k).map(x=>({t:+x.date||+x.id,titre:x.titre,ouvrir:()=>ouvrirConv(x.id)})),...images.map(i=>({t:Date.parse(i.date)||0,titre:"🖼 "+i.legende.slice(0,60),img:i}))].sort((a,b)=>b.t-a.t);
 for(const e of l){const d=el("div","ligne");d.appendChild(el("span",null,quand(e.t)+" — "+e.titre));if(e.img){bouton(d,"Voir",()=>{const m=$("menu");m.textContent="";const i=new Image();i.src=e.img.data;i.style.maxWidth="100%";m.appendChild(i);bouton(m,"Télécharger",()=>telecharger(e.img.data,"ziida.jpg"));bouton(m,"Fermer",()=>m.close());m.showModal()})}else bouton(d,"Ouvrir",e.ouvrir);z.appendChild(d)}return l.length}
 async function historique(){const c=page("Historique","Tout ce que vous avez fait, rangé par rubrique, avec la date et l'heure.");for(const [k,n] of Object.entries(NOMS())){const bloc=el("details"),z=el("div");c.appendChild(bloc);const titre=el("summary",null,n);bloc.append(titre,z);const nb=await lignesHistorique(z,k);titre.textContent=n+" ("+nb+")";if(!nb)bloc.remove()}if(!c.querySelector("details"))c.appendChild(el("p",null,"Encore vide."))}
 // ---- colonne de gauche ----
 const fermerCote=()=>$("cote").classList.remove("ouvert");
 function navigation(){const n=$("cote");n.textContent="";const logo=el("div","logo"),i=el("img");i.src="icone-192.png";i.width=i.height=34;i.alt="";logo.append(i,"ZIIDA");n.appendChild(logo);
-const e=(t,f,z=n)=>bouton(z,t,f,"n");e("＋ Nouvelle conversation",()=>{temporaire=false;nouveau()});e("🔍 Rechercher",rechercher);e("🕘 Historique",historique);e("📁 Projets",projets);e("🖼 Bibliothèque",bibliotheque);
+const e=(t,f,z=n)=>bouton(z,t,f,"n");e("＋ Nouvelle conversation",()=>{temporaire=false;nouveau()});e("🔍 Rechercher",rechercher);e("🌐 Mes sites",mesSites);e("🕘 Historique",historique);e("📁 Projets",projets);e("🖼 Bibliothèque",bibliotheque);
 n.appendChild(el("h4",null,"Rubriques"));for(const k in RUBRIQUES)e(RUBRIQUES[k].n,()=>rubrique(k));
 n.appendChild(el("h4",null,"Personnaliser"));e("🧠 Mémoire",memoire);e("📘 Savoir-faire",savoirs);e("🔌 Connecteurs",connecteurs);
 if(convs.length){n.appendChild(el("h4",null,"Récents"));convs.filter(x=>!x.archive).slice(0,15).forEach(x=>ligneConv(n,x))}
@@ -149,7 +149,7 @@ e("📁 Projets",projets);e("📘 Savoir-faire",savoirs);e("🧠 Mémoire",memoi
 let invite=null;addEventListener("beforeinstallprompt",e=>{e.preventDefault();invite=e});
 async function installer(veut){const ua=navigator.userAgent,ici=/Android/i.test(ua)?"android":/Macintosh/i.test(ua)&&!navigator.maxTouchPoints?"mac":/Windows/i.test(ua)?"windows":"";if(invite&&veut===ici){invite.prompt();await invite.userChoice;invite=null;return}
 alert({android:"Sur Android : ouvrez ce site dans Chrome, menu ⋮ puis « Installer l'application ».",windows:"Sur Windows : ouvrez ce site dans Chrome ou Edge, puis l'icône d'installation dans la barre d'adresse (ou menu ⋮ puis « Installer Ziida »).",iphone:"Sur iPhone : ouvrez ce site dans Safari, bouton Partager, puis « Sur l'écran d'accueil ».",mac:"Sur Mac : Safari, menu Fichier puis « Ajouter au Dock »."}[veut])}
-const VERSION="13";
+const VERSION="14";
 async function derniereVersion(){const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});return (await r.json()).version}
 async function mettreAJour(){try{if(window.caches)for(const k of await caches.keys())await caches.delete(k);const g=await navigator.serviceWorker?.getRegistration();if(g)await g.update();for(const f of ["./","style.css","base.js","chat.js","rubriques.js","sites.js"])await fetch(f,{cache:"reload"})}catch(e){}location.reload()}
 $("maj").onclick=mettreAJour;
