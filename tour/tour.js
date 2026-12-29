@@ -1,23 +1,36 @@
 const $=i=>document.getElementById(i);
-let url="",jeton="",etat={},minuterie;
+let url="",jeton="",etat={},minuterie,journal=[],range=true;
 try{url=localStorage.getItem("tu")||""}catch(e){}
 $("url").value=url;
 function el(t,c,x){const e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e}
 async function appel(chemin,corps){const h={"Content-Type":"application/json"};if(jeton)h["X-Jeton"]=jeton;let r;try{r=await fetch(url+chemin,{method:"POST",headers:h,body:JSON.stringify(corps),referrerPolicy:"no-referrer"})}catch(e){throw new Error("Cerveau injoignable (a-t-il été mis à jour ?).")}
 const d=await r.json().catch(()=>({}));if(!r.ok||d.erreur){if(jeton&&r.status===401)sortir();throw new Error(d.erreur||"Erreur "+r.status)}return d}
-function sortir(){jeton="";etat={};$("dedans").hidden=true;$("porte").hidden=false;$("securite").textContent=$("taches").textContent=$("idees").textContent=$("rep").textContent="";for(const i of ["principes","consignes","dem","idee","tache"])$(i).value=""}
+// une seule rubrique affichée à la fois
+function ouvrir(p){for(const s of document.querySelectorAll("[data-page]"))s.hidden=s.dataset.page!==p;for(const b of document.querySelectorAll("[data-p]")){if(b.dataset.p===p){b.setAttribute("aria-current","page");$("titre").textContent=b.textContent}else b.removeAttribute("aria-current")}scrollTo(0,0)}
+for(const b of document.querySelectorAll("[data-p]"))b.onclick=()=>ouvrir(b.dataset.p);
+function accueil(){const z=$("tuiles");z.textContent="";const tuile=(p,nom,valeur,note)=>{const b=el("button");b.append(el("span",null,nom),el("b",null,valeur),el("small",null,note));b.onclick=()=>ouvrir(p);z.appendChild(b)};
+const t=etat.taches||[],ici=new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,16),proche=t.find(x=>x.q&&x.q>=ici),rates=journal.filter(x=>/mauvais|bloqu/i.test(x.texte)&&Date.now()-new Date(x.date)<864e5).length;
+tuile("secu","État de Ziida",etat.stop?"Arrêtée":"En marche",etat.stop?"Touchez pour la relancer":"Arrêt d'urgence disponible");
+tuile("secu","Alertes (24 h)",String(rates),rates?"Vérifiez le journal":"Aucune tentative ratée");
+tuile("nadege","Tâches",String(t.length),proche?"Prochaine : "+quand(proche.q)+" · "+proche.t:"Aucune échéance à venir");
+tuile("carnet","Idées notées",String((etat.idees||[]).length),"Carnet d'amélioration");
+tuile("regles","Mes consignes",etat.principes||etat.consignes?"Définies":"À écrire",etat.romance?"Mode Romance activé":"Mode Romance désactivé");
+const r=$("recents");r.textContent=journal.length?"":"Aucun événement.";for(const x of journal.slice(-4).reverse())r.appendChild(el("div","ligne",quand(x.date)+" · "+x.texte));
+$("pastille").textContent=etat.stop?"● Ziida arrêtée":"● Ziida en marche";$("pastille").className="pastille"+(etat.stop?" arret":"")}
+function sortir(){journal=[];jeton="";etat={};$("tuiles").textContent=$("recents").textContent="";$("dedans").hidden=true;$("porte").hidden=false;$("securite").textContent=$("taches").textContent=$("idees").textContent=$("rep").textContent="";for(const i of ["principes","consignes","dem","idee","tache"])$(i).value=""}
 function inactif(){clearTimeout(minuterie);minuterie=setTimeout(()=>{if(jeton)sortir()},600000)}
 document.addEventListener("click",inactif);document.addEventListener("keydown",inactif);
 $("sortir").onclick=sortir;
 $("entrer").onclick=async()=>{let u=$("url").value.trim().replace(/\/+$/,"");if(!/^https?:/.test(u))u="https://"+u;if(!/^https:\/\/[^/]+\.workers\.dev$/.test(u)){$("etat").textContent="Adresse en .workers.dev attendue.";return}url=u;$("etat").textContent="Vérification…";
-try{const d=await appel("/admin/entrer",{admin:$("admin").value.trim(),totp:$("totp").value.trim()});jeton=d.jeton;try{localStorage.setItem("tu",url)}catch(e){}$("admin").value=$("totp").value="";$("etat").textContent="";const l=await appel("/admin/lire",{});etat=l.etat||{};$("porte").hidden=true;$("dedans").hidden=false;voir(l);inactif()}catch(e){$("etat").textContent=e.message}};
+try{const d=await appel("/admin/entrer",{admin:$("admin").value.trim(),totp:$("totp").value.trim()});jeton=d.jeton;try{localStorage.setItem("tu",url)}catch(e){}$("admin").value=$("totp").value="";$("etat").textContent="";const l=await appel("/admin/lire",{});etat=l.etat||{};$("porte").hidden=true;$("dedans").hidden=false;ouvrir("accueil");voir(l);inactif()}catch(e){$("etat").textContent=e.message}};
 $("cle").onclick=()=>{const a="ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";$("clef").textContent=[...crypto.getRandomValues(new Uint8Array(32))].map(b=>a[b%32]).join("")};
 const quand=t=>t?new Date(t).toLocaleString("fr-FR",{dateStyle:"medium",timeStyle:"short"}):"sans date";
 async function sauver(){try{await appel("/admin/ecrire",{etat});return true}catch(e){alert(e.message);return false}}
 function liste(id,cle,titre){const z=$(id);z.textContent="";(etat[cle]||[]).forEach((x,i)=>{const d=el("div","ligne");d.appendChild(el("span",null,titre(x)));const b=el("button",null,"✕");b.onclick=()=>{etat[cle].splice(i,1);sauver();voir()};d.appendChild(b);z.appendChild(d)})}
 function voir(l){$("principes").value=etat.principes||"";$("consignes").value=etat.consignes||"";$("romance").checked=!!etat.romance;$("stop").textContent=etat.stop?"▶ Relancer Ziida":"⛔ Arrêter Ziida";liste("taches","taches",x=>quand(x.q)+" · "+x.t);liste("idees","idees",x=>x);
-if(l){const z=$("securite");z.textContent="";if(!l.rangement)z.textContent="Rangement DONNEES absent : réglages et journal non conservés.";for(const x of (l.securite||[]).slice(-15).reverse())z.appendChild(el("div","ligne",quand(x.date)+" · "+x.texte))}}
-$("stop").onclick=async()=>{etat.stop=!etat.stop;if(!(await sauver()))etat.stop=!etat.stop;voir()};
+if(l){journal=l.securite||[];range=!!l.rangement;const z=$("securite");z.textContent="";if(!l.rangement)z.textContent="Rangement DONNEES absent : réglages et journal non conservés.";for(const x of (l.securite||[]).slice(-15).reverse())z.appendChild(el("div","ligne",quand(x.date)+" · "+x.texte))}
+accueil()}
+$("stop").onclick=async()=>{if(!etat.stop&&!confirm("Arrêter Ziida sur tous les appareils ?"))return;etat.stop=!etat.stop;if(!(await sauver()))etat.stop=!etat.stop;voir()};
 $("enreg").onclick=async()=>{Object.assign(etat,{principes:$("principes").value.trim(),consignes:$("consignes").value.trim(),romance:$("romance").checked});if(await sauver())alert("Enregistré.")};
 $("ajout").onclick=()=>{if(!$("tache").value.trim())return;(etat.taches=etat.taches||[]).push({t:$("tache").value.trim(),q:$("quand").value});etat.taches.sort((a,b)=>(a.q||"9").localeCompare(b.q||"9"));sauver();$("tache").value="";voir()};
 $("ics").onclick=()=>{const d=s=>s.replace(/[-:]/g,"")+"00";const ev=(etat.taches||[]).filter(x=>x.q).map((x,i)=>["BEGIN:VEVENT","UID:ziida-"+i+"-"+d(x.q),"DTSTAMP:"+new Date().toISOString().replace(/[-:]|\.\d+/g,""),"DTSTART:"+d(x.q),"SUMMARY:"+x.t.replace(/[,;\\]/g," "),"BEGIN:VALARM","TRIGGER:-PT30M","ACTION:DISPLAY","DESCRIPTION:Rappel","END:VALARM","END:VEVENT"].join("\r\n"));if(!ev.length)return alert("Aucune tâche avec une date.");const a=el("a");a.href=URL.createObjectURL(new Blob([["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Ziida//FR",...ev,"END:VCALENDAR"].join("\r\n")],{type:"text/calendar"}));a.download="nadege.ics";document.body.appendChild(a);a.click();a.remove()};
