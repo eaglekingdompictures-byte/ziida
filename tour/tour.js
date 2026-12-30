@@ -3,6 +3,7 @@ let url="",jeton="",etat={},minuterie,journal=[],range=true;
 try{url=localStorage.getItem("tu")||""}catch(e){}
 $("url").value=url;
 const transcrire=async(audio,ponctuer)=>(await appel("/admin/transcrire",{audio,ponctuer})).texte;
+const corriger=async texte=>(await appel("/admin/corriger",{texte})).texte;
 function el(t,c,x){const e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e}
 async function appel(chemin,corps){const h={"Content-Type":"application/json"};if(jeton)h["X-Jeton"]=jeton;let r;try{r=await fetch(url+chemin,{method:"POST",headers:h,body:JSON.stringify(corps),referrerPolicy:"no-referrer"})}catch(e){throw new Error("Cerveau injoignable (a-t-il été mis à jour ?).")}
 const d=await r.json().catch(()=>({}));if(!r.ok||d.erreur){if(jeton&&r.status===401)sortir();throw new Error(d.erreur||"Erreur "+r.status)}return d}

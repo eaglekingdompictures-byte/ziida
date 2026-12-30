@@ -66,7 +66,7 @@ const sk=lire("zskill").filter(s=>s.actif);if(sk.length)r.push("Savoir-faire à 
 const dis=lire("zf").filter(x=>!x.aime&&x.pourquoi).slice(-6);if(dis.length)r.push("Reproches sur d'anciennes réponses, à ne pas répéter :\n- "+dis.map(x=>x.pourquoi).join("\n- "));
 if(contexte)r.push(contexte);return r.length?[{role:"user",content:("Cadre à respecter sans le commenter.\n\n"+r.join("\n\n")).slice(0,11500)},{role:"assistant",content:"Compris."}]:[]}
 function occuper(c){occupe=c;$("go").textContent=c?"■":"➤";$("go").setAttribute("aria-label",c?"Arrêter":"Envoyer")}
-async function envoyer(){if(occupe){occupe.abort();return}let s=$("q").value.trim();if(!s&&!jointes.length)return;s=s||"Résume ces documents.";$("q").value="";
+async function envoyer(){if(occupe){occupe.abort();return}let s=$("q").value.trim();if(!s&&!jointes.length)return;s=s||"Résume ces documents.";$("q").value="";garde("zbrouillon","");
 const mm=s.match(/^(retiens|mémorise)\s*(que|:)?\s+(.+)/i);if(mm&&!temporaire){const l=lire("zmem");l.push(mm[3]);ecrire("zmem",l.slice(-50))}
 let c=conv();if(!c){c={id:String(Date.now()),titre:(titreSuivant||s).slice(0,48),msgs:[],date:Date.now(),rub:rubCourante||undefined,actifs:actifsSuivants||undefined};titreSuivant="";actifsSuivants=null;if(!temporaire)convs.unshift(c);else tempo=c;cid=c.id}
 const docs=jointes;jointes=[];voirJointes();c.msgs.push({r:"user",t:s,d:Date.now(),long:longSuivant||undefined,mode,docs:docs.length?docs:undefined,cadre:contexte||undefined});rendre(c.msgs);$("titre").textContent=c.titre;longSuivant=false;await repondre(c)}
@@ -77,11 +77,13 @@ else{const hist=[];const docs=c.msgs.filter(x=>x.docs).flatMap(x=>x.docs);if(doc
 const avant=c.msgs.slice(0,-1).filter(x=>!x.img&&!x.data).slice(-(8-hist.length)).map(x=>({role:x.r==="user"?"user":"assistant",content:x.t.split(/\n\s*Sources :/)[0]}));
 contexte=c.msgs.filter(x=>x.cadre).map(x=>x.cadre).pop()||"";const pre=cadre();contexte="";
 const demande={role:"user",content:MODES[m][1]+s},long=dernier.long||m==="code";
-const d=await appel("/chat",{messages:[...pre,...hist,...avant,demande],web:m==="web"||m==="approfondi",long},ac.signal);
+// le numéro de la demande permet de retrouver la réponse si vous quittez l'application
+dernier.attente=dernier.attente||(Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,10));if(!temporaire)sauver();
+let dernierDessin=0;const d=await appelDirect({messages:[...pre,...hist,...avant,demande],web:m==="web"||m==="approfondi",long,id:dernier.attente},ac.signal,t=>{if(Date.now()-dernierDessin<150)return;dernierDessin=Date.now();const f=$("fil"),enBas=f.scrollHeight-f.scrollTop-f.clientHeight<80;b.t.innerHTML=miseEnForme(t);if(enBas)f.scrollTop=f.scrollHeight});
 let t=d.texte;if(long)t=await terminerCode(demande,t,ac.signal,n=>b.t.textContent="Ziida écrit la suite du code ("+n+")…");
-c.msgs.push({r:"assistant",t,d:Date.now(),imgs:d.images&&d.images.length?d.images:undefined})}
+delete dernier.attente;c.msgs.push({r:"assistant",t,d:Date.now(),imgs:d.images&&d.images.length?d.images:undefined})}
 if(!temporaire)sauver();if(courant()===c){rendre(c.msgs);$("fil").scrollTop=$("fil").scrollHeight;if(vocalActif&&!c.msgs[c.msgs.length-1].img){const bs=[...$("fil").querySelectorAll(".a button")].filter(x=>x.textContent==="🔊 Écouter");bs.length&&bs[bs.length-1].click()}}navigation()}
-catch(e){b.t.textContent=e.message;bouton(b.a,"↻ Réessayer",()=>{b.d.remove();repondre(c)});if(!temporaire)sauver()}
+catch(e){if(!e.coupure)delete dernier.attente;b.t.textContent=e.message+(e.coupure&&dernier.attente?" La réponse sera récupérée dès que possible.":"");bouton(b.a,"↻ Réessayer",()=>{b.d.remove();delete dernier.attente;repondre(c)});if(!temporaire)sauver();if(dernier.attente)setTimeout(reprendre,8000)}
 occuper(null)}
 async function regenerer(i){const c=courant();if(!c||occupe)return;arreterVoix();c.msgs=c.msgs.slice(0,i);if(!c.msgs.length)return;rendre(c.msgs);await repondre(c)}
 // ---- pièces jointes : lecture dans l'appareil ----
@@ -101,4 +103,12 @@ async function joindre(e){const fs=[...e.target.files];e.target.value="";for(con
 // ---- micro et conversation vocale ----
 let vocalActif=false;
 async function transcrire(audio,ponctuer){return (await appel("/transcrire",{audio,ponctuer})).texte}
+async function corriger(texte){return (await appel("/corriger",{texte})).texte}
 async function micro(envoi,champ,sur){const btn=sur||(envoi?$("vocal"):$("micro")),cible=champ||$("q");await dicterDans(cible,btn,envoi?()=>{if(cible.value)envoyer()}:null)}
+
+// ---- ne rien perdre : réponses restées en attente et brouillon de la zone d'écriture ----
+let reprise=false;
+async function reprendre(){if(reprise||occupe||!url||!code)return;reprise=true;
+try{for(const c of convs){const d=c.msgs[c.msgs.length-1];if(!d||d.r!=="user"||!d.attente)continue;const r=(await appel("/reprendre",{id:d.attente})).reponse;if(!r||occupe||c.msgs[c.msgs.length-1]!==d)continue;delete d.attente;c.msgs.push({r:"assistant",t:r.texte,d:Date.now(),imgs:r.images});sauver();if(courant()===c)rendre(c.msgs)}}catch(e){}reprise=false}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)reprendre()});addEventListener("online",reprendre);setTimeout(reprendre,2000);
+$("q").value=garde("zbrouillon");$("q").addEventListener("input",()=>garde("zbrouillon",$("q").value));

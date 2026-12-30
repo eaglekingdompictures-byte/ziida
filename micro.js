@@ -3,33 +3,53 @@
 let dictee=null;
 function champChange(c){c.dispatchEvent(new Event("input",{bubbles:true}))}
 const b64=blob=>new Promise((ok,ko)=>{const f=new FileReader();f.onload=()=>ok(f.result.split(",")[1]);f.onerror=ko;f.readAsDataURL(blob)});
+// Le texte déjà écrit n'est jamais réécrit : chaque morceau (coupé à une respiration) est transcrit une seule fois puis ajouté à la suite.
+// L'application fournit aussi corriger(texte) -> Promise<texte> (orthographe, accords, ponctuation, sans reformuler).
+const motsDe=t=>t.toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g," ").trim().split(" ").filter(Boolean).map(m=>m.slice(0,4));
+function fidele(avant,apres){const a=motsDe(avant),b=motsDe(apres);if(!a.length||!b.length)return false;
+let l=new Array(b.length+1).fill(0);for(const x of a){const n=[0];for(let j=0;j<b.length;j++)n.push(x===b[j]?l[j]+1:Math.max(n[j],l[j+1]));l=n}
+return l[b.length]>=.8*Math.max(a.length,b.length)}
 async function dicterDans(cible,btn,apres){
 if(dictee){dictee.arreter();return}
-let flux;try{dictee={arreter(){}};flux=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){dictee=null;alert("Autorisez le micro pour dicter.");return}
-const rec=new MediaRecorder(flux),morceaux=[],avant=cible.value.trim(),icone=btn.textContent,debut=Date.now();
-const boite=document.createElement("div");boite.className="onde";
+let flux;try{dictee={arreter(){}};flux=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}})}catch(e){dictee=null;alert("Autorisez le micro pour dicter.");return}
+const icone=btn.textContent,boite=document.createElement("div");boite.className="onde";
 const rond=(cls,signe,nom)=>{const x=document.createElement("button");x.type="button";x.className=cls;x.textContent=signe;x.setAttribute("aria-label",nom);x.title=nom;return x};
-const non=rond("onde-non","✕","Annuler"),oui=rond("onde-oui","✓","Valider"),toile=document.createElement("canvas"),temps=document.createElement("span"),info=document.createElement("small");
-temps.className="onde-temps";temps.textContent="0:00";info.className="onde-info";info.setAttribute("aria-live","polite");toile.setAttribute("aria-label","Ziida vous écoute");boite.append(non,toile,temps,oui,info);
+const non=rond("onde-non","✕","Annuler"),pause=rond("onde-pause","⏸","Pause et correction"),oui=rond("onde-oui","✓","Valider"),brut=rond("onde-brut","↺ Texte brut","Revenir au texte sans correction");
+const toile=document.createElement("canvas"),temps=document.createElement("span"),info=document.createElement("small");
+temps.className="onde-temps";temps.textContent="0:00";info.className="onde-info";info.setAttribute("aria-live","polite");toile.setAttribute("aria-label","Ziida vous écoute");brut.hidden=true;boite.append(toile,non,temps,pause,oui,info,brut);
 if(cible.id==="q")cible.after(boite);else (btn.previousElementSibling===cible?btn:cible).after(boite);
 btn.disabled=true;
 const ac=new (window.AudioContext||window.webkitAudioContext)(),an=ac.createAnalyser();an.fftSize=512;ac.createMediaStreamSource(flux).connect(an);if(ac.state==="suspended")ac.resume();
-const freq=new Uint8Array(an.fftSize),g=toile.getContext("2d"),N=32,niveaux=new Array(N).fill(0),calme=matchMedia("(prefers-reduced-motion: reduce)").matches;let anim=0;
-const dessine=()=>{anim=requestAnimationFrame(dessine);const l=toile.clientWidth,h=toile.clientHeight,r=window.devicePixelRatio||1;if(!l)return;if(toile.width!==Math.round(l*r)){toile.width=Math.round(l*r);toile.height=Math.round(h*r)}
-an.getByteTimeDomainData(freq);let somme=0;for(const x of freq)somme+=(x-128)*(x-128);const fort=Math.min(1,Math.sqrt(somme/freq.length)/28),t0=calme?0:(Date.now()-debut)/1000;g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,l,h);g.lineCap="round";g.lineWidth=3;g.strokeStyle="#e8ecf6";
-for(let i=0;i<N;i++){const enveloppe=.35+.65*Math.sin(Math.PI*(i+.5)/N),variation=.45+.55*Math.abs(Math.sin(i*2.3+t0*7)),but=(.08+.92*fort)*enveloppe*variation;niveaux[i]+=(but-niveaux[i])*(calme?.08:.3);const t=Math.max(2,niveaux[i]*(h-4)),x=(i+.5)*l/N;g.beginPath();g.moveTo(x,(h-t)/2);g.lineTo(x,(h+t)/2);g.stroke()}
-const s=Math.floor((Date.now()-debut)/1000);temps.textContent=Math.floor(s/60)+":"+String(s%60).padStart(2,"0")};dessine();
-let occupe=false,fini=false,annule=false;
-const mettre=t=>{cible.value=(avant+" "+t).trim();champChange(cible)};
-rec.ondataavailable=e=>{if(e.data.size)morceaux.push(e.data)};
-const direct=setInterval(async()=>{if(occupe||fini||!morceaux.length||Date.now()-debut>90000)return;occupe=true;try{const t=await transcrire(await b64(new Blob(morceaux,{type:rec.mimeType})),false);if(!fini&&t)mettre(t)}catch(e){}occupe=false},4000);
-const ranger=()=>{boite.remove();btn.textContent=icone;btn.disabled=false;dictee=null};
-rec.onstop=async()=>{fini=true;clearInterval(direct);cancelAnimationFrame(anim);ac.close();flux.getTracks().forEach(t=>t.stop());
-if(annule){cible.value=avant;champChange(cible);ranger();return}
-info.textContent="Je mets la ponctuation…";oui.disabled=non.disabled=true;
-try{const t=await transcrire(await b64(new Blob(morceaux,{type:rec.mimeType})),true);mettre(t);if(apres)apres();else cible.focus()}catch(e){alert(e.message)}
-ranger()};
-dictee={arreter(){if(rec.state!=="inactive")rec.stop()}};oui.onclick=()=>dictee&&dictee.arreter();non.onclick=()=>{annule=true;dictee&&dictee.arreter()};rec.start(1000)}
+const onde=new Uint8Array(an.fftSize),g=toile.getContext("2d"),barres=[];let anim=0,dernierPas=0,duree=0,dernier=Date.now();
+const origine=cible.value;let base=cible.value.trim(),depuis="",avantCorrection=null;
+let rec=null,morceaux=[],debutPart=0,silence=0,parle=false,enPause=false,fini=false,annule=false,file=Promise.resolve(),echec=null;
+const poser=t=>{cible.value=t;champChange(cible)};
+// ajoute à la suite de ce qui est à l'écran (y compris vos retouches à la main)
+const ajouter=t=>{const v=cible.value.replace(/\s+$/,"");poser((v?v+" ":"")+t);depuis=(depuis+" "+t).trim()};
+function traiter(blob){file=file.then(async()=>{if(annule||blob.size<1200)return;try{const t=(await transcrire(await b64(blob),false)).trim();if(t&&!annule)ajouter(t)}catch(e){echec=e;info.textContent=e.message}})}
+function ouvrir(){const r=new MediaRecorder(flux),sac=[];rec=r;debutPart=Date.now();silence=0;parle=false;r.ondataavailable=e=>{if(e.data.size)sac.push(e.data)};r.stopped=new Promise(ok=>r.onstop=()=>{if(r.parle)traiter(new Blob(sac,{type:r.mimeType}));ok()});r.start(500)}
+function fermer(){if(!rec)return Promise.resolve();const r=rec;rec=null;r.parle=parle;if(r.state!=="inactive")r.stop();return r.stopped}
+async function corrige(){await file;if(annule||!depuis||typeof corriger!=="function")return;
+const ecran=cible.value.replace(/\s+$/,"");if(!ecran.endsWith(depuis))return; // vous avez retouché : on ne touche à rien
+info.textContent="Je corrige l'orthographe et la ponctuation…";
+try{const t=(await Promise.race([corriger(depuis),new Promise((_,ko)=>setTimeout(()=>ko(new Error("lent")),8000))])).trim();
+if(t&&t!==depuis&&fidele(depuis,t)&&cible.value.replace(/\s+$/,"")===ecran){avantCorrection=ecran;poser(ecran.slice(0,ecran.length-depuis.length)+t);brut.hidden=false}depuis="";info.textContent=""}
+catch(e){info.textContent="Correction indisponible : votre texte est gardé tel quel."}}
+brut.onclick=()=>{if(avantCorrection!==null){poser(avantCorrection);avantCorrection=null;brut.hidden=true;info.textContent="Texte brut remis."}};
+function dessine(){anim=requestAnimationFrame(dessine);const maintenant=Date.now(),dt=maintenant-dernier;dernier=maintenant;
+an.getByteTimeDomainData(onde);let somme=0;for(const x of onde)somme+=(x-128)*(x-128);const niveau=Math.sqrt(somme/onde.length),fort=Math.min(1,niveau/30);
+if(!enPause&&!fini){duree+=dt;if(niveau>4){parle=true;silence=0}else silence+=dt;
+const age=maintenant-debutPart;if(rec&&((parle&&silence>800&&age>2500)||age>15000)){fermer();ouvrir()}
+if(maintenant-dernierPas>70){dernierPas=maintenant;barres.push(fort);if(barres.length>200)barres.shift()}}
+const l=toile.clientWidth,h=toile.clientHeight,r=window.devicePixelRatio||1;if(!l)return;if(toile.width!==Math.round(l*r)){toile.width=Math.round(l*r);toile.height=Math.round(h*r)}
+g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,l,h);g.lineCap="round";g.lineWidth=5;g.strokeStyle=enPause?"#8a7a55":"#F2B134";
+const n=Math.floor(l/10);for(let i=0;i<n;i++){const v=barres[barres.length-n+i]||0,t=Math.max(1,v*(h-8)),x=i*10+5;g.beginPath();g.moveTo(x,(h-t)/2);g.lineTo(x,(h+t)/2);g.stroke()}
+const s=Math.floor(duree/1000);temps.textContent=Math.floor(s/60)+":"+String(s%60).padStart(2,"0")}
+const ranger=()=>{fini=true;cancelAnimationFrame(anim);ac.close();flux.getTracks().forEach(t=>t.stop());boite.remove();btn.textContent=icone;btn.disabled=false;dictee=null};
+pause.onclick=async()=>{if(fini)return;if(!enPause){enPause=true;pause.textContent="▶";pause.title="Reprendre";pause.disabled=true;info.textContent="En pause…";await fermer();await corrige();pause.disabled=false}
+else{enPause=false;pause.textContent="⏸";pause.title="Pause et correction";info.textContent="";brut.hidden=true;avantCorrection=null;ouvrir()}};
+async function terminer(){if(fini)return;fini=true;oui.disabled=non.disabled=pause.disabled=true;info.textContent="Un instant…";await fermer();await corrige();ranger();if(echec&&cible.value===origine)alert(echec.message);else if(apres)apres();else cible.focus()}
+dictee={arreter:terminer};oui.onclick=terminer;non.onclick=()=>{annule=true;fermer();poser(origine);ranger()};ouvrir();dessine()}
 // un micro sur chaque champ de saisie, et des zones qui s'agrandissent avec le texte
 function grandir(t){if(t.tagName!=="TEXTAREA")return;const max=t.closest(".saisie")?220:420;t.style.height="auto";t.style.height=Math.min(max,t.scrollHeight+2)+"px";t.style.overflowY=t.scrollHeight>max?"auto":"hidden"}
 document.addEventListener("input",e=>grandir(e.target));

@@ -11,9 +11,19 @@ function el(tag,cls,texte){const e=document.createElement(tag);if(cls)e.classNam
 function bouton(z,n,f,cls){const b=el("button",cls,n);b.type="button";b.onclick=()=>f(b);z.appendChild(b);return b}
 function telecharger(lien,nom){const a=el("a");a.href=lien;a.download=nom;document.body.appendChild(a);a.click();a.remove()}
 const fichierTexte=(t,nom,type="text/plain")=>telecharger(URL.createObjectURL(new Blob([t],{type:type+";charset=utf-8"})),nom);
-async function appel(chemin,corps,signal){if(!url||!code)throw new Error("Mon cerveau n'est pas encore branché : ouvrez ⚙ et entrez l'adresse et le code.");
-let r;try{r=await fetch(url+chemin,{method:"POST",headers:{"Content-Type":"application/json","X-Code":code},body:JSON.stringify(corps),signal})}catch(e){if(e.name==="AbortError")throw new Error("Demande arrêtée.");throw new Error("Cerveau injoignable. Vérifiez internet et l'adresse dans ⚙.")}
-const d=await r.json().catch(()=>({}));if(!r.ok||d.erreur)throw new Error(d.erreur||"Erreur "+r.status);return d}
+async function poster(chemin,corps,signal){if(!url||!code)throw new Error("Mon cerveau n'est pas encore branché : ouvrez ⚙ et entrez l'adresse et le code.");
+try{return await fetch(url+chemin,{method:"POST",headers:{"Content-Type":"application/json","X-Code":code},body:JSON.stringify(corps),signal})}catch(e){if(e.name==="AbortError")throw new Error("Demande arrêtée.");const x=new Error("Cerveau injoignable. Vérifiez internet et l'adresse dans ⚙.");x.coupure=true;throw x}}
+async function appel(chemin,corps,signal){const r=await poster(chemin,corps,signal);
+const d=await r.json().catch(()=>({}));
+if(d.accord===true&&!corps.accord){if(!confirm("Image ou vidéo réaliste d'une personne vivante.\n\nOK = « J'ai son accord »."))throw new Error("Sans son accord, demandez plutôt un dessin ou une bande dessinée : c'est libre.");return appel(chemin,{...corps,accord:true},signal)}
+if(!r.ok||d.erreur)throw new Error(d.erreur||"Erreur "+r.status);return d}
+// réponse qui s'écrit au fur et à mesure ; un ancien cerveau répond d'un bloc, ce qui reste accepté
+async function appelDirect(corps,signal,voir){const r=await poster("/chat",{...corps,flux:true},signal);
+if(!/event-stream/.test(r.headers.get("Content-Type")||"")){const d=await r.json().catch(()=>({}));if(!r.ok||d.erreur)throw new Error(d.erreur||"Erreur "+r.status);return d}
+const lecteur=r.body.getReader(),dec=new TextDecoder();let reste="",texte="",fin=null;
+try{for(;;){const {done,value}=await lecteur.read();if(done)break;const blocs=(reste+dec.decode(value,{stream:true})).split("\n\n");reste=blocs.pop();for(const b of blocs){if(!b.startsWith("data:"))continue;const j=JSON.parse(b.slice(5));if(j.erreur)throw new Error(j.erreur);if(j.fin)fin=j.fin;else if(j.t){texte+=j.t;voir(texte)}}}}
+catch(e){if(signal&&signal.aborted)throw new Error("Demande arrêtée.");if(!fin){e.coupure=e.name==="TypeError";throw e}}
+if(!fin){const e=new Error("La connexion a été coupée.");e.coupure=true;throw e}return fin}
 const echappe=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 // Mise en forme des réponses (titres, listes, tableaux, code, liens) — tout est échappé d'abord
 function enLigne(s){return echappe(s).replace(/`([^`]+)`/g,"<code>$1</code>").replace(/\*\*([^*]+)\*\*/g,"<b>$1</b>").replace(/(^|[^*\w])\*([^*\n]+)\*(?!\w)/g,"$1<i>$2</i>").replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>').replace(/(^|[\s(])(https?:\/\/[^\s<]+)/g,'$1<a href="$2" target="_blank" rel="noopener">$2</a>')}
