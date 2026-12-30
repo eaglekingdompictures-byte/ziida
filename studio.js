@@ -2,15 +2,15 @@
 const attendreMs=t=>new Promise(r=>setTimeout(r,t));
 const MAJ_CERVEAU="Cette fonction demande la mise à jour du cerveau (Cloudflare).";
 async function cerveau(chemin,corps,signal){try{return await appel(chemin,corps,signal)}catch(e){if(e.message==="Demande inconnue.")throw new Error(MAJ_CERVEAU);throw e}}
-const reglageImage=()=>({qualite:garde("zq")||"haute",w:1024,h:1024});
+const reglageImage=()=>({qualite:garde("zeco")==="1"?"rapide":garde("zq")||"haute",w:1024,h:1024});
 const QUALITES=[["haute","Haute (environ 7 images gratuites par jour)"],["max","Qualité maximale (environ 3 par jour)"],["rapide","Rapide, pour les brouillons"]];
 const TAILLES={"Carré":[1024,1024],"Portrait":[896,1120],"Vertical":[768,1344],"Paysage":[1344,768],"Affiche":[896,1264]};
 const tailleImage=(format,qualite)=>{let [w,h]=TAILLES[Object.keys(TAILLES).find(k=>(format||"").startsWith(k))||"Carré"];if(qualite==="max"){const k=1024/Math.max(w,h,1024);w=Math.round(w*k/16)*16;h=Math.round(h*k/16)*16}return{w,h}};
 // ---- petits outils d'écran ----
 function champ(c,libelle,type,options){const id="s"+Math.random().toString(36).slice(2,8),l=el("label",null,libelle),e=el(type==="a"?"textarea":type==="s"?"select":"input");l.htmlFor=e.id=id;if(type==="a")e.rows=3;if(type==="s")for(const o of options){const [v,t]=Array.isArray(o)?o:[o,o];e.add(new Option(t,v))}if(type==="f"){e.type="file";e.accept=options||""}if(type==="n"){e.type="number"}c.append(l,e);return e}
 function etatDe(c){const p=el("p","etat");p.setAttribute("aria-live","polite");c.appendChild(p);return t=>{p.textContent=t}}
-function action(z,nom,f,cls){return bouton(z,nom,async b=>{if(b.disabled)return;b.disabled=true;try{await f(b)}catch(e){alert(e.message||String(e))}b.disabled=false},cls)}
-const lienBlob=(c,blob,nom,genre)=>{const u=URL.createObjectURL(blob),d=el("div","m");if(genre){const m=el(genre);m.controls=true;m.src=u;m.playsInline=true;d.appendChild(m)}bouton(d,"Télécharger",()=>telecharger(u,nom),"r");c.appendChild(d);d.scrollIntoView({block:"nearest"});return d};
+function action(z,nom,f,cls){return bouton(z,nom,async b=>{if(b.disabled)return;b.disabled=true;const t=Date.now();try{await f(b);if(Date.now()-t>15000&&typeof signaler==="function")signaler("Votre travail est prêt.")}catch(e){alert(e.message||String(e))}b.disabled=false},cls)}
+const lienBlob=(c,blob,nom,genre)=>{const u=URL.createObjectURL(blob),d=el("div","m");if(genre){const m=el(genre);m.controls=true;m.src=u;m.playsInline=true;d.appendChild(m)}bouton(d,"Télécharger",()=>telecharger(u,nom),"r");bouton(d,"Garder dans la médiathèque",async x=>{try{await garderMedia(blob,Date.now().toString(36)+"-"+nom);x.textContent="✓ Gardé"}catch(e){alert(e.message)}});c.appendChild(d);d.scrollIntoView({block:"nearest"});return d};
 const coche=(c,texte)=>{const l=el("label","cases"),i=el("input");i.type="checkbox";l.append(i,document.createTextNode(" "+texte));c.appendChild(l);return i};
 async function reduireImage(src,max){const i=typeof src==="string"?await chargerImage(src):await chargerImage(URL.createObjectURL(src)),k=Math.min(1,max/Math.max(i.naturalWidth,i.naturalHeight)),cv=el("canvas");cv.width=Math.max(1,Math.round(i.naturalWidth*k));cv.height=Math.max(1,Math.round(i.naturalHeight*k));cv.getContext("2d").drawImage(i,0,0,cv.width,cv.height);return cv.toDataURL("image/jpeg",.9)}
 function grain(cv){const x=cv.getContext("2d"),d=x.getImageData(0,0,cv.width,cv.height),p=d.data;for(let i=0;i<p.length;i+=4){const n=(Math.random()-.5)*11;p[i]+=n;p[i+1]+=n;p[i+2]+=n}x.putImageData(d,0,0);return cv}
