@@ -39,3 +39,8 @@ async function nadege(q,web){if(!q)return;$("rep").textContent="Nadège réfléc
 $("nad").onclick=()=>nadege($("dem").value.trim(),false);$("point").onclick=()=>nadege("Fais le point du jour : urgences, programme et conseils.",false);
 $("fin").onclick=()=>nadege("Recherche sur internet des financements ouverts (subventions, prêts) au Burkina Faso pour : "+($("dem").value.trim()||"une entreprise culturelle et numérique")+". Donne les dates limites et les liens.",true);
 $("noter").onclick=()=>{if(!$("idee").value.trim())return;(etat.idees=etat.idees||[]).push($("idee").value.trim());sauver();$("idee").value="";voir()};
+
+// rappels : la tour ouverte prévient quand une tâche arrive à échéance
+const rappeles=new Set();
+setInterval(()=>{if(!jeton)return;const n=Date.now();for(const x of etat.taches||[]){if(!x.q)continue;const d=new Date(x.q).getTime(),k=x.t+x.q;if(d<=n&&n-d<36e5&&!rappeles.has(k)){rappeles.add(k);try{if(window.Notification&&Notification.permission==="granted")new Notification("Nadège : rappel",{body:x.t})}catch(e){}alert("Nadège vous rappelle : "+x.t)}}},30000);
+document.addEventListener("click",e=>{if(e.target&&e.target.id==="ajout"&&window.Notification&&Notification.permission==="default")Notification.requestPermission()});
