@@ -79,7 +79,7 @@ contexte=c.msgs.filter(x=>x.cadre).map(x=>x.cadre).pop()||"";const pre=cadre();c
 const demande={role:"user",content:MODES[m][1]+s},long=dernier.long||m==="code";
 // le numéro de la demande permet de retrouver la réponse si vous quittez l'application
 dernier.attente=dernier.attente||(Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,10));if(!temporaire)sauver();
-let dernierDessin=0;const d=await appelDirect({messages:[...pre,...hist,...avant,demande],web:m==="web"||m==="approfondi",long,id:dernier.attente},ac.signal,t=>{if(Date.now()-dernierDessin<150)return;dernierDessin=Date.now();const f=$("fil"),enBas=f.scrollHeight-f.scrollTop-f.clientHeight<80;b.t.innerHTML=miseEnForme(t);if(enBas)f.scrollTop=f.scrollHeight});
+let dernierDessin=0;const d=await appelDirect({messages:[...pre,...hist,...avant,demande],web:m==="web"||m==="approfondi",long,id:dernier.attente},ac.signal,t=>{if(window.surDirect)surDirect(t);if(Date.now()-dernierDessin<150)return;dernierDessin=Date.now();const f=$("fil"),enBas=f.scrollHeight-f.scrollTop-f.clientHeight<80;b.t.innerHTML=miseEnForme(t);if(enBas)f.scrollTop=f.scrollHeight});
 let t=d.texte;if(long)t=await terminerCode(demande,t,ac.signal,n=>b.t.textContent="Ziida écrit la suite du code ("+n+")…");
 delete dernier.attente;c.msgs.push({r:"assistant",t,d:Date.now(),imgs:d.images&&d.images.length?d.images:undefined})}
 if(!temporaire)sauver();if(courant()===c){rendre(c.msgs);$("fil").scrollTop=$("fil").scrollHeight;if(vocalActif&&!c.msgs[c.msgs.length-1].img){const bs=[...$("fil").querySelectorAll(".a button")].filter(x=>x.textContent==="🔊 Écouter");bs.length&&bs[bs.length-1].click()}}navigation()}

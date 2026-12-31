@@ -150,13 +150,13 @@ e("📁 Projets",projets);e("📘 Savoir-faire",savoirs);e("🧠 Mémoire",memoi
 let invite=null;addEventListener("beforeinstallprompt",e=>{e.preventDefault();invite=e});
 async function installer(veut){const ua=navigator.userAgent,ici=/Android/i.test(ua)?"android":/Macintosh/i.test(ua)&&!navigator.maxTouchPoints?"mac":/Windows/i.test(ua)?"windows":"";if(invite&&veut===ici){invite.prompt();await invite.userChoice;invite=null;return}
 alert({android:"Sur Android : ouvrez ce site dans Chrome, menu ⋮ puis « Installer l'application ».",windows:"Sur Windows : ouvrez ce site dans Chrome ou Edge, puis l'icône d'installation dans la barre d'adresse (ou menu ⋮ puis « Installer Ziida »).",iphone:"Sur iPhone : ouvrez ce site dans Safari, bouton Partager, puis « Sur l'écran d'accueil ».",mac:"Sur Mac : Safari, menu Fichier puis « Ajouter au Dock »."}[veut])}
-const VERSION="20";
+const VERSION="21";
 async function derniereVersion(){const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});return (await r.json()).version}
-async function mettreAJour(){try{if(window.caches)for(const k of await caches.keys())await caches.delete(k);const g=await navigator.serviceWorker?.getRegistration();if(g)await g.update();for(const f of ["./","style.css","base.js","micro.js","chat.js","rubriques.js","sites.js","studio.js","studio2.js","studio3.js","table.js","plus.js"])await fetch(f,{cache:"reload"})}catch(e){}location.reload()}
+async function mettreAJour(){try{if(window.caches)for(const k of await caches.keys())await caches.delete(k);const g=await navigator.serviceWorker?.getRegistration();if(g)await g.update();for(const f of ["./","style.css","base.js","micro.js","chat.js","rubriques.js","sites.js","studio.js","studio2.js","studio3.js","table.js","plus.js","orbe.js","conversation.js"])await fetch(f,{cache:"reload"})}catch(e){}location.reload()}
 $("maj").onclick=mettreAJour;
 // mise à jour automatique à l'ouverture et au retour dans l'application, sans interrompre un travail en cours
 async function verifier(){try{const v=await derniereVersion();if(v===VERSION)return;
-const libre=!occupe&&!dictee&&!document.querySelector("canvas.rendu")&&!(typeof rushs!=="undefined"&&(rushs.length||film.plans.length))&&!jointes.length&&!$("q").value.trim()&&!$("dr").open&&!$("menu").open&&!(lecteur&&$("fil").querySelector(".lec"));
+const libre=!occupe&&!dictee&&!document.querySelector("dialog.vocal")&&!document.querySelector("canvas.rendu")&&!(typeof rushs!=="undefined"&&(rushs.length||film.plans.length))&&!jointes.length&&!$("q").value.trim()&&!$("dr").open&&!$("menu").open&&!(lecteur&&$("fil").querySelector(".lec"));
 let deja="";try{deja=sessionStorage.getItem("zmaj")}catch(e){}
 if(libre&&deja!==v){try{sessionStorage.setItem("zmaj",v)}catch(e){}mettreAJour()}else $("maj").hidden=false}catch(e){}}
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)verifier()});setInterval(()=>{if(!document.hidden)verifier()},300000);
@@ -164,7 +164,7 @@ if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(
 // une demande de site sans formulaire : Ziida pose d'abord ses questions
 const DEMANDE_SITE=/(cr[eé]e|cr[eé]er|fais|faire|[eé]cri[st]?|code|coder|con[cç]oi[st]?|r[eé]alise)\b.{0,60}\b(site|page web)\b/i;
 function lancer(){const s=$("q").value.trim();if(!occupe&&!jointes.length&&!conv()&&s.length<300&&DEMANDE_SITE.test(s)){$("q").value="";const m=s.match(/\b(?:pour|d['e])\s*(?:une?\s+|la\s+|le\s+|mon\s+|ma\s+)?(.{3,60})$/i);return ouvrirRubrique("code","site",{activite:m?m[1]:""})}envoyer()}
-$("plus").onclick=menuPlus;$("go").onclick=lancer;$("micro").onclick=()=>micro(false);$("vocal").onclick=()=>{if(!dictee){vocalActif=true;micro(true)}else dictee.arreter()};
+$("plus").onclick=menuPlus;$("go").onclick=lancer;$("micro").onclick=()=>micro(false);$("vocal").onclick=()=>{if(dictee)dictee.arreter();else conversationVocale()};
 $("q").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey&&innerWidth>760){e.preventDefault();lancer()}};$("q").oninput=()=>{vocalActif=false;const q=$("q");q.style.height="auto";q.style.height=q.scrollHeight+"px"};
 $("fich").onchange=$("photo").onchange=e=>{versChat();if(!$("fil").querySelector(".col")||$("fil").querySelector("h1"))$("fil").textContent="";joindre(e)};
 $("neuf").onclick=()=>{temporaire=false;nouveau()};$("burger").onclick=e=>{e.stopPropagation();$("cote").classList.toggle("ouvert")};$("centre").onclick=fermerCote;
