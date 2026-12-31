@@ -43,10 +43,10 @@ if(t&&typeof corriger==="function"&&!fini){try{const c=(await vite(corriger(t),3
 if(t&&!annule)ajouter(t)}catch(e){echec=e;info.textContent=e.message}})}
 function ouvrir(){const r=new MediaRecorder(flux),sac=[];rec=r;debutPart=Date.now();silence=0;parle=false;r.ondataavailable=e=>{if(e.data.size)sac.push(e.data)};r.stopped=new Promise(ok=>r.onstop=()=>{if(r.parle)traiter(new Blob(sac,{type:r.mimeType}));ok()});r.start(500)}
 function fermer(){if(!rec)return Promise.resolve();const r=rec;rec=null;r.parle=parle;if(r.state!=="inactive")r.stop();return r.stopped}
-async function corrige(){await file;if(annule||!depuis||typeof corriger!=="function")return;
+async function corrige(delai=8000){await file;if(annule||!depuis||typeof corriger!=="function")return;
 const ecran=cible.value.replace(/\s+$/,"");if(!ecran.endsWith(depuis))return; // vous avez retouché : on ne touche à rien
 info.textContent="Je corrige l'orthographe et la ponctuation…";
-try{const t=(await Promise.race([corriger(depuis),new Promise((_,ko)=>setTimeout(()=>ko(new Error("lent")),8000))])).trim();
+try{const t=(await Promise.race([corriger(depuis),new Promise((_,ko)=>setTimeout(()=>ko(new Error("lent")),delai))])).trim();
 if(t&&t!==depuis&&fidele(depuis,t)&&cible.value.replace(/\s+$/,"")===ecran){avantCorrection=ecran;poser(ecran.slice(0,ecran.length-depuis.length)+t);brut.hidden=false}depuis="";info.textContent=""}
 catch(e){info.textContent="Correction indisponible : votre texte est gardé tel quel."}}
 brut.onclick=()=>{if(avantCorrection!==null){poser(avantCorrection);avantCorrection=null;brut.hidden=true;info.textContent="Texte brut remis."}};
@@ -62,7 +62,12 @@ const s=Math.floor(duree/1000);temps.textContent=Math.floor(s/60)+":"+String(s%6
 const ranger=()=>{fini=true;cancelAnimationFrame(anim);ac.close();flux.getTracks().forEach(t=>t.stop());boite.remove();btn.textContent=icone;btn.disabled=false;dictee=null};
 pause.onclick=async()=>{if(fini)return;if(!enPause){enPause=true;pause.textContent="▶";pause.title="Reprendre";pause.disabled=true;info.textContent="En pause…";await fermer();await corrige();pause.disabled=false}
 else{enPause=false;pause.textContent="⏸";pause.title="Pause et correction";info.textContent="";brut.hidden=true;avantCorrection=null;ouvrir()}};
-async function terminer(suite){if(fini)return;fini=true;oui.disabled=non.disabled=pause.disabled=true;info.textContent="Un instant…";await fermer();await corrige();ranger();if(echec&&cible.value===origine)alert(echec.message);else if(typeof suite==="function")suite();else if(apres)apres();else cible.focus()}
+async function terminer(suite){if(fini)return;fini=true;oui.disabled=non.disabled=pause.disabled=true;const envoi=typeof suite==="function";
+// Envoyer : le micro et le voyant s'arrêtent à l'instant, sans pause ni validation
+if(envoi){cancelAnimationFrame(anim);boite.classList.add("envoi");info.textContent="J'envoie…"}else info.textContent="Un instant…";
+const coupe=fermer().then(()=>flux.getTracks().forEach(t=>t.stop()));await coupe;
+let pret=true;try{await vite(file,envoi?15000:60000)}catch(e){pret=false}
+if(pret)await corrige(envoi?3000:8000);ranger();if(echec&&cible.value===origine)alert(echec.message);else if(typeof suite==="function")suite();else if(apres)apres();else cible.focus()}
 dictee={cible,arreter:terminer};oui.onclick=()=>terminer();non.onclick=()=>{annule=true;fermer();poser(origine);ranger()};ouvrir();dessine()}
 // un micro sur chaque champ de saisie, et des zones qui s'agrandissent avec le texte
 function grandir(t){if(t.tagName!=="TEXTAREA")return;const max=t.closest(".saisie")?220:420;t.style.height="auto";t.style.height=Math.min(max,t.scrollHeight+2)+"px";t.style.overflowY=t.scrollHeight>max?"auto":"hidden"}

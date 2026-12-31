@@ -146,19 +146,21 @@ e("🔗 Lire un lien",()=>{const u=prompt("Adresse de la page");if(u){choisir("w
 for(const k in MODES)e((k===mode?"✓ ":"")+MODES[k][0],()=>choisir(k));
 e(temporaire?"✓ Conversation temporaire (quitter)":"🕶 Conversation temporaire sans mémoire",()=>{temporaire=!temporaire;nouveau()});
 e("📁 Projets",projets);e("📘 Savoir-faire",savoirs);e("🧠 Mémoire",memoire);e("🔌 Connecteurs",connecteurs);e("Fermer",()=>{});m.showModal()}
+// Entrée pendant la dictée, même si le curseur n'est pas dans la zone de texte
+document.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey&&dictee&&dictee.cible===$("q")&&e.target!==$("q")&&!/^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(e.target.tagName)){e.preventDefault();valider()}});
 // toucher à côté d'un menu le ferme
 document.addEventListener("click",e=>{const d=e.target;if(!(d instanceof HTMLDialogElement)||(d.id!=="menu"&&d.id!=="dr"))return;const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close()});
 // ---- installation, mise à jour, démarrage ----
 let invite=null;addEventListener("beforeinstallprompt",e=>{e.preventDefault();invite=e});
 async function installer(veut){const ua=navigator.userAgent,ici=/Android/i.test(ua)?"android":/Macintosh/i.test(ua)&&!navigator.maxTouchPoints?"mac":/Windows/i.test(ua)?"windows":"";if(invite&&veut===ici){invite.prompt();await invite.userChoice;invite=null;return}
 alert({android:"Sur Android : ouvrez ce site dans Chrome, menu ⋮ puis « Installer l'application ».",windows:"Sur Windows : ouvrez ce site dans Chrome ou Edge, puis l'icône d'installation dans la barre d'adresse (ou menu ⋮ puis « Installer Ziida »).",iphone:"Sur iPhone : ouvrez ce site dans Safari, bouton Partager, puis « Sur l'écran d'accueil ».",mac:"Sur Mac : Safari, menu Fichier puis « Ajouter au Dock »."}[veut])}
-const VERSION="23";
+const VERSION="24";
 async function derniereVersion(){const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});return (await r.json()).version}
 async function mettreAJour(){try{if(window.caches)for(const k of await caches.keys())await caches.delete(k);const g=await navigator.serviceWorker?.getRegistration();if(g)await g.update();for(const f of ["./","style.css","base.js","micro.js","chat.js","rappel.js","rubriques.js","sites.js","studio.js","studio2.js","studio3.js","table.js","plus.js","orbe.js","conversation.js"])await fetch(f,{cache:"reload"})}catch(e){}location.reload()}
 $("maj").onclick=mettreAJour;
 // mise à jour automatique à l'ouverture et au retour dans l'application, sans interrompre un travail en cours
 async function verifier(){try{const v=await derniereVersion();if(v===VERSION)return;
-const libre=!occupe&&!dictee&&!document.querySelector("dialog.vocal")&&!document.querySelector("canvas.rendu")&&!(typeof rushs!=="undefined"&&(rushs.length||film.plans.length))&&!jointes.length&&!$("q").value.trim()&&!$("dr").open&&!$("menu").open&&!(lecteur&&$("fil").querySelector(".lec"));
+const libre=!occupe&&!dictee&&!document.querySelector("dialog.vocal")&&!document.querySelector("canvas.rendu")&&!(typeof rushs!=="undefined"&&(rushs.length||film.plans.length))&&!jointes.length&&!$("dr").open&&!$("menu").open&&!(lecteur&&$("fil").querySelector(".lec"));
 let deja="";try{deja=sessionStorage.getItem("zmaj")}catch(e){}
 if(libre&&deja!==v){try{sessionStorage.setItem("zmaj",v)}catch(e){}mettreAJour()}else $("maj").hidden=false}catch(e){}}
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)verifier()});setInterval(()=>{if(!document.hidden)verifier()},300000);
@@ -172,7 +174,7 @@ $("plus").onclick=menuPlus;$("go").onclick=valider;$("micro").onclick=()=>micro(
 $("q").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey&&innerWidth>760){e.preventDefault();valider()}};$("q").oninput=()=>{vocalActif=false;const q=$("q");q.style.height="auto";q.style.height=q.scrollHeight+"px"};
 $("fich").onchange=$("photo").onchange=e=>{versChat();if(!$("fil").querySelector(".col")||$("fil").querySelector("h1"))$("fil").textContent="";joindre(e)};
 $("neuf").onclick=()=>{temporaire=false;nouveau()};$("burger").onclick=e=>{e.stopPropagation();$("cote").classList.toggle("ouvert")};$("centre").onclick=fermerCote;
-$("regl").onclick=()=>{$("url").value=url;$("code").value=code;$("etat").textContent=etatSync;$("voix").textContent="";for(const v of voixFr())$("voix").add(new Option(v.name,v.name));$("vit").value=garde("zr")||"1";$("tics").value=listeTics().join(", ");$("dr").showModal()};
+$("regl").onclick=()=>{$("url").value=url;$("code").value=code;$("etat").textContent=etatSync;$("voix").textContent="";for(const v of voixFr())$("voix").add(new Option(v.name,v.name));$("vit").value=garde("zr")||"1";$("tics").value=listeTics().join(", ");$("ver").textContent="Ziida version "+VERSION;$("dr").showModal()};
 $("tics").onchange=()=>garde("ztics",$("tics").value);
 $("fermer").onclick=()=>$("dr").close();$("oublier").onclick=()=>{code="";garde("zc","");$("code").value="";$("etat").textContent="Code effacé de cet appareil."};$("voix").onchange=()=>garde("zv",$("voix").value);$("vit").onchange=()=>garde("zr",$("vit").value);if(synth)synth.getVoices();
 $("ok").onclick=async()=>{let u=$("url").value.trim().replace(/\/+$/,"");if(u&&!/^https?:\/\//.test(u))u="https://"+u;if(!/^https:\/\/[^/]+\.workers\.dev$/.test(u)){$("etat").textContent="L'adresse doit finir par .workers.dev";return}url=u;code=$("code").value.trim();garde("zu",url);garde("zc",code);$("etat").textContent="Test…";try{await appel("/ping",{});$("etat").textContent="✅ Cerveau connecté.";await synchroniser();$("etat").textContent="✅ Cerveau connecté. "+etatSync}catch(e){$("etat").textContent=e.message}};

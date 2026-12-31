@@ -57,3 +57,5 @@ button.gros{font-size:16px!important;font-weight:700;padding:12px 22px!important
 canvas.rendu{max-width:100%;max-height:60vh;background:#000}.m video,.carte video,.carte img{max-width:100%}.m audio{width:100%}
 .etat{color:var(--gris)}
 .onde{display:grid;grid-template-columns:44px 1fr 44px 44px;align-items:center;gap:10px;margin:8px 0;padding:12px;background:#1B3340;border:1px solid #2b4a5a;border-radius:18px}.onde canvas{display:block;grid-column:1/-1;width:100%;height:64px;min-width:0}.onde button{width:44px;height:44px;min-width:0;padding:0;border:0;border-radius:50%;font-size:18px;line-height:44px;background:#10202B;color:#e8ecf6}.onde .onde-oui{background:#F2B134;color:#10202B}.onde .onde-brut{grid-column:1/-1;width:auto;justify-self:center;border-radius:12px;padding:0 14px;font-size:14px}.onde-temps{font-size:14px;color:#7FD1C4;text-align:center;font-variant-numeric:tabular-nums}.onde-info{grid-column:1/-1;color:#c4d6dc;text-align:center}.onde-info:empty{display:none}
+
+.onde.envoi canvas,.onde.envoi button,.onde.envoi .onde-temps{display:none}
