@@ -33,7 +33,7 @@ function lire(morceaux){const k=tour;if(!synth)return;for(const m of morceaux){c
 enFile++;garder.push(u);u.onstart=()=>{if(k===tour&&etat!=="speaking")passer("speaking","Touchez le globe pour m'interrompre.")};u.onend=u.onerror=()=>{if(k===tour){enFile--;suite()}};synth.speak(u)}
 if(morceaux.length&&etat!=="speaking")passer("speaking","Touchez le globe pour m'interrompre.")}
 async function traiter(blob){const k=tour;
-try{const texte=(await transcrire(await b64(blob),true)).trim();if(ferme||k!==tour)return;
+try{const texte=sansTics((await transcrire(await b64(blob),true)).trim());if(ferme||k!==tour)return;
 if(!texte)return ecouter("Je n'ai pas compris. Répétez, s'il vous plaît.");
 passer("thinking","« "+texte+" »");dites=0;enFile=0;complet=false;
 window.surDirect=t=>{if(ferme||k!==tour)return;const fin=t.match(/^[\s\S]*[.!?…:\n](?=\s)/);if(!fin)return;const l=decouper(fin[0]);if(l.length>dites){lire(l.slice(dites));dites=l.length}};

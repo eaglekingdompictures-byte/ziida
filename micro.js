@@ -9,9 +9,20 @@ const motsDe=t=>t.toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g," ").trim
 function fidele(avant,apres){const a=motsDe(avant),b=motsDe(apres);if(!a.length||!b.length)return false;
 let l=new Array(b.length+1).fill(0);for(const x of a){const n=[0];for(let j=0;j<b.length;j++)n.push(x===b[j]?l[j]+1:Math.max(n[j],l[j+1]));l=n}
 return l[b.length]>=.8*Math.max(a.length,b.length)}
+// Tics de langage et phrases parasites (discussion seulement : jamais dans vos textes de création).
+const TICS="c'est parti, et donc, bon ben";
+const PARASITES=/^\W*(sous[- ]?titr(es|age)\b.*|merci d'avoir regardé.*|abonnez[- ]vous.*|.*amara\.org.*)\W*$/i;
+function listeTics(){let t=null;try{t=localStorage.getItem("ztics")}catch(e){}return (t===null?TICS:t).split(",").map(x=>x.trim()).filter(Boolean)}
+function sansTics(t){if(PARASITES.test(t))return "";
+let r=t.replace(/(^|[\s,])(euh+|heu+|hum+)(?=$|[\s,.!?…])[,…]*/gi,"$1");
+const tics=listeTics().map(x=>x.replace(/[.*+?^${}()|[\]\\]/g,"\\$&").replace(/['’]/g,"['’]"));
+if(tics.length){const re=new RegExp("(^|[.!?…]\\s+)(?:(?:"+tics.join("|")+")(?=$|[\\s,.!?…])[\\s,.!…]*)+","gi");r=r.replace(re,"$1")}
+r=r.replace(/\s{2,}/g," ").trim();return r===t?t:r.replace(/(^|[.!?…]\s+)(\p{Ll})/gu,(_,a,l)=>a+l.toUpperCase())}
+const enDiscussion=c=>(c.id==="q"&&!(typeof mode!=="undefined"&&mode==="atelier"))||c.id==="dem";
+const vite=(p,ms)=>Promise.race([p,new Promise((_,ko)=>setTimeout(()=>ko(new Error("lent")),ms))]);
 async function dicterDans(cible,btn,apres){
 if(dictee){dictee.arreter();return}
-let flux;try{dictee={arreter(){}};flux=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}})}catch(e){dictee=null;alert("Autorisez le micro pour dicter.");return}
+let flux;try{dictee={cible,arreter(){}};flux=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}})}catch(e){dictee=null;alert("Autorisez le micro pour dicter.");return}
 const icone=btn.textContent,boite=document.createElement("div");boite.className="onde";
 const rond=(cls,signe,nom)=>{const x=document.createElement("button");x.type="button";x.className=cls;x.textContent=signe;x.setAttribute("aria-label",nom);x.title=nom;return x};
 const non=rond("onde-non","✕","Annuler"),pause=rond("onde-pause","⏸","Pause et correction"),oui=rond("onde-oui","✓","Valider"),brut=rond("onde-brut","↺ Texte brut","Revenir au texte sans correction");
@@ -26,7 +37,10 @@ let rec=null,morceaux=[],debutPart=0,silence=0,parle=false,enPause=false,fini=fa
 const poser=t=>{cible.value=t;champChange(cible)};
 // ajoute à la suite de ce qui est à l'écran (y compris vos retouches à la main)
 const ajouter=t=>{const v=cible.value.replace(/\s+$/,"");poser((v?v+" ":"")+t);depuis=(depuis+" "+t).trim()};
-function traiter(blob){file=file.then(async()=>{if(annule||blob.size<1200)return;try{const t=(await transcrire(await b64(blob),false)).trim();if(t&&!annule)ajouter(t)}catch(e){echec=e;info.textContent=e.message}})}
+function traiter(blob){file=file.then(async()=>{if(annule||blob.size<1200)return;try{let t=(await transcrire(await b64(blob),false)).trim();if(PARASITES.test(t))return;if(enDiscussion(cible))t=sansTics(t);
+// correction au fil de l'eau, avant l'affichage : le texte déjà écrit ne bouge pas
+if(t&&typeof corriger==="function"&&!fini){try{const c=(await vite(corriger(t),3500)).trim();if(c&&fidele(t,c))t=c}catch(e){}}
+if(t&&!annule)ajouter(t)}catch(e){echec=e;info.textContent=e.message}})}
 function ouvrir(){const r=new MediaRecorder(flux),sac=[];rec=r;debutPart=Date.now();silence=0;parle=false;r.ondataavailable=e=>{if(e.data.size)sac.push(e.data)};r.stopped=new Promise(ok=>r.onstop=()=>{if(r.parle)traiter(new Blob(sac,{type:r.mimeType}));ok()});r.start(500)}
 function fermer(){if(!rec)return Promise.resolve();const r=rec;rec=null;r.parle=parle;if(r.state!=="inactive")r.stop();return r.stopped}
 async function corrige(){await file;if(annule||!depuis||typeof corriger!=="function")return;
@@ -48,8 +62,8 @@ const s=Math.floor(duree/1000);temps.textContent=Math.floor(s/60)+":"+String(s%6
 const ranger=()=>{fini=true;cancelAnimationFrame(anim);ac.close();flux.getTracks().forEach(t=>t.stop());boite.remove();btn.textContent=icone;btn.disabled=false;dictee=null};
 pause.onclick=async()=>{if(fini)return;if(!enPause){enPause=true;pause.textContent="▶";pause.title="Reprendre";pause.disabled=true;info.textContent="En pause…";await fermer();await corrige();pause.disabled=false}
 else{enPause=false;pause.textContent="⏸";pause.title="Pause et correction";info.textContent="";brut.hidden=true;avantCorrection=null;ouvrir()}};
-async function terminer(){if(fini)return;fini=true;oui.disabled=non.disabled=pause.disabled=true;info.textContent="Un instant…";await fermer();await corrige();ranger();if(echec&&cible.value===origine)alert(echec.message);else if(apres)apres();else cible.focus()}
-dictee={arreter:terminer};oui.onclick=terminer;non.onclick=()=>{annule=true;fermer();poser(origine);ranger()};ouvrir();dessine()}
+async function terminer(suite){if(fini)return;fini=true;oui.disabled=non.disabled=pause.disabled=true;info.textContent="Un instant…";await fermer();await corrige();ranger();if(echec&&cible.value===origine)alert(echec.message);else if(typeof suite==="function")suite();else if(apres)apres();else cible.focus()}
+dictee={cible,arreter:terminer};oui.onclick=()=>terminer();non.onclick=()=>{annule=true;fermer();poser(origine);ranger()};ouvrir();dessine()}
 // un micro sur chaque champ de saisie, et des zones qui s'agrandissent avec le texte
 function grandir(t){if(t.tagName!=="TEXTAREA")return;const max=t.closest(".saisie")?220:420;t.style.height="auto";t.style.height=Math.min(max,t.scrollHeight+2)+"px";t.style.overflowY=t.scrollHeight>max?"auto":"hidden"}
 document.addEventListener("input",e=>grandir(e.target));

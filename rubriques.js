@@ -110,9 +110,9 @@ function certificat(c){c.appendChild(el("p",null,"Choisissez un fichier : Ziida 
 function comptes(c){const val=formulaire(c,[T("l","Libellé"),T("m","Montant en FCFA"),S("s","Type",["Dépense","Gain"])]),liste=el("div");const voir=()=>{liste.textContent="";const l=lire("zcomptes");let t=0;l.forEach((x,i)=>{t+=x.s==="Gain"?x.m:-x.m;const d=el("div","ligne");d.appendChild(el("span",null,x.date+" · "+x.l+" · "+(x.s==="Gain"?"+":"−")+x.m.toLocaleString("fr-FR")));bouton(d,"✕",()=>{l.splice(i,1);ecrire("zcomptes",l);voir()});liste.appendChild(d)});liste.appendChild(el("h3",null,"Solde : "+t.toLocaleString("fr-FR")+" FCFA"))};const p=el("p");bouton(p,"Ajouter",()=>{const v=val(),m=Number(v.m.replace(/\s/g,""));if(!v.l||!m)return alert("Libellé et montant.");const l=lire("zcomptes");l.push({l:v.l,m,s:v.s,date:new Date().toLocaleDateString("fr-FR")});ecrire("zcomptes",l);voir()},"r");c.append(p,liste);voir()}
 // ---- pages : recherche, projets, bibliothèque, mémoire, savoir-faire ----
 function ouvrirConv(id){temporaire=false;arreterVoix();cid=id;const x=conv();rubCourante=x.rub||"";versChat();rendre(x.msgs);$("titre").textContent=x.titre;navigation();fermerCote()}
-function ligneConv(z,x){const d=el("div","conv"+"");const b=bouton(d,x.titre,()=>ouvrirConv(x.id),"n"+(x.id===cid?" sel":""));b.appendChild(el("small","quand",quand(+x.date||+x.id)));bouton(d,"⋯",()=>optionsConv(x));z.appendChild(d)}
+function ligneConv(z,x){const d=el("div","conv"+"");const b=bouton(d,(x.epingle?"📌 ":"")+x.titre,()=>ouvrirConv(x.id),"n"+(x.id===cid?" sel":""));b.appendChild(el("small","quand",quand(+x.date||+x.id)));bouton(d,"⋯",()=>optionsConv(x));z.appendChild(d)}
 function optionsConv(x){const m=$("menu");m.textContent="";m.appendChild(el("b",null,x.titre));const fin=()=>{sauver();m.close();navigation()};
-bouton(m,"Renommer",()=>{const n=prompt("Nouveau titre",x.titre);if(n){x.titre=n;fin()}});bouton(m,x.archive?"Sortir des archives":"Archiver",()=>{x.archive=!x.archive;fin()});
+bouton(m,"Renommer",()=>{const n=prompt("Nouveau titre",x.titre);if(n){x.titre=n;fin()}});bouton(m,x.epingle?"Détacher":"📌 Épingler",()=>{x.epingle=!x.epingle;fin()});bouton(m,x.archive?"Sortir des archives":"Archiver",()=>{x.archive=!x.archive;fin()});
 for(const p of lire("zproj"))bouton(m,(x.projet===p.id?"✓ ":"")+"Projet : "+p.nom,()=>{x.projet=x.projet===p.id?null:p.id;fin()});
 bouton(m,"Exporter le texte",()=>fichierTexte(x.msgs.map(a=>(a.r==="user"?"Moi : ":"Ziida : ")+a.t).join("\n\n"),"conversation.txt"));
 bouton(m,"Supprimer",()=>{if(confirm("Supprimer cette conversation ?")){convs=convs.filter(a=>a!==x);ecrire("zsupp",[...lire("zsupp"),x.id]);if(cid===x.id){fin();nouveau()}else fin()}});bouton(m,"Fermer",()=>m.close());m.showModal()}
@@ -135,7 +135,7 @@ function navigation(){const n=$("cote");n.textContent="";const logo=el("div","lo
 const e=(t,f,z=n)=>bouton(z,t,f,"n");e("＋ Nouvelle conversation",()=>{temporaire=false;nouveau()});e("🔍 Rechercher",rechercher);e("🌐 Mes sites",mesSites);e("🕘 Historique",historique);e("📁 Projets",projets);e("🖼 Bibliothèque",bibliotheque);
 n.appendChild(el("h4",null,"Rubriques"));for(const k in RUBRIQUES)e(RUBRIQUES[k].n,()=>rubrique(k));
 n.appendChild(el("h4",null,"Personnaliser"));e("🧠 Mémoire",memoire);e("📘 Savoir-faire",savoirs);e("🔌 Connecteurs",connecteurs);
-if(convs.length){n.appendChild(el("h4",null,"Récents"));convs.filter(x=>!x.archive).slice(0,15).forEach(x=>ligneConv(n,x))}
+if(convs.length){n.appendChild(el("h4",null,"Récents"));convs.filter(x=>!x.archive).sort((a,b)=>!!b.epingle-!!a.epingle).slice(0,15).forEach(x=>ligneConv(n,x))}
 if(!matchMedia("(display-mode: standalone)").matches){n.appendChild(el("h4",null,"Installer Ziida"));for(const [os,t] of [["android","⬇ Appli Android"],["windows","⬇ Logiciel Windows"],["iphone","⬇ Appli iPhone"],["mac","⬇ Logiciel Mac"]])e(t,()=>installer(os)).dataset.os=os}
 e(garde("zt")==="clair"?"🌙 Thème sombre":"☀️ Thème clair",()=>{garde("zt",garde("zt")==="clair"?"sombre":"clair");theme();navigation()});
 e("🔄 Mettre à jour Ziida",async()=>{try{if(await derniereVersion()===VERSION)alert("Ziida est à jour (version "+VERSION+").");else mettreAJour()}catch(e){alert("Impossible de vérifier : contrôlez votre connexion.")}})}
@@ -146,11 +146,13 @@ e("🔗 Lire un lien",()=>{const u=prompt("Adresse de la page");if(u){choisir("w
 for(const k in MODES)e((k===mode?"✓ ":"")+MODES[k][0],()=>choisir(k));
 e(temporaire?"✓ Conversation temporaire (quitter)":"🕶 Conversation temporaire sans mémoire",()=>{temporaire=!temporaire;nouveau()});
 e("📁 Projets",projets);e("📘 Savoir-faire",savoirs);e("🧠 Mémoire",memoire);e("🔌 Connecteurs",connecteurs);e("Fermer",()=>{});m.showModal()}
+// toucher à côté d'un menu le ferme
+document.addEventListener("click",e=>{const d=e.target;if(!(d instanceof HTMLDialogElement)||(d.id!=="menu"&&d.id!=="dr"))return;const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close()});
 // ---- installation, mise à jour, démarrage ----
 let invite=null;addEventListener("beforeinstallprompt",e=>{e.preventDefault();invite=e});
 async function installer(veut){const ua=navigator.userAgent,ici=/Android/i.test(ua)?"android":/Macintosh/i.test(ua)&&!navigator.maxTouchPoints?"mac":/Windows/i.test(ua)?"windows":"";if(invite&&veut===ici){invite.prompt();await invite.userChoice;invite=null;return}
 alert({android:"Sur Android : ouvrez ce site dans Chrome, menu ⋮ puis « Installer l'application ».",windows:"Sur Windows : ouvrez ce site dans Chrome ou Edge, puis l'icône d'installation dans la barre d'adresse (ou menu ⋮ puis « Installer Ziida »).",iphone:"Sur iPhone : ouvrez ce site dans Safari, bouton Partager, puis « Sur l'écran d'accueil ».",mac:"Sur Mac : Safari, menu Fichier puis « Ajouter au Dock »."}[veut])}
-const VERSION="21";
+const VERSION="22";
 async function derniereVersion(){const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});return (await r.json()).version}
 async function mettreAJour(){try{if(window.caches)for(const k of await caches.keys())await caches.delete(k);const g=await navigator.serviceWorker?.getRegistration();if(g)await g.update();for(const f of ["./","style.css","base.js","micro.js","chat.js","rubriques.js","sites.js","studio.js","studio2.js","studio3.js","table.js","plus.js","orbe.js","conversation.js"])await fetch(f,{cache:"reload"})}catch(e){}location.reload()}
 $("maj").onclick=mettreAJour;
@@ -164,11 +166,14 @@ if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(
 // une demande de site sans formulaire : Ziida pose d'abord ses questions
 const DEMANDE_SITE=/(cr[eé]e|cr[eé]er|fais|faire|[eé]cri[st]?|code|coder|con[cç]oi[st]?|r[eé]alise)\b.{0,60}\b(site|page web)\b/i;
 function lancer(){const s=$("q").value.trim();if(!occupe&&!jointes.length&&!conv()&&s.length<300&&DEMANDE_SITE.test(s)){$("q").value="";const m=s.match(/\b(?:pour|d['e])\s*(?:une?\s+|la\s+|le\s+|mon\s+|ma\s+)?(.{3,60})$/i);return ouvrirRubrique("code","site",{activite:m?m[1]:""})}envoyer()}
-$("plus").onclick=menuPlus;$("go").onclick=lancer;$("micro").onclick=()=>micro(false);$("vocal").onclick=()=>{if(dictee)dictee.arreter();else conversationVocale()};
-$("q").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey&&innerWidth>760){e.preventDefault();lancer()}};$("q").oninput=()=>{vocalActif=false;const q=$("q");q.style.height="auto";q.style.height=q.scrollHeight+"px"};
+// Envoyer ou Entrée pendant la dictée : le micro s'arrête, correction finale, puis envoi
+function valider(){if(dictee&&dictee.cible===$("q"))dictee.arreter(lancer);else lancer()}
+$("plus").onclick=menuPlus;$("go").onclick=valider;$("micro").onclick=()=>micro(false);$("vocal").onclick=()=>{if(dictee)dictee.arreter();else conversationVocale()};
+$("q").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey&&innerWidth>760){e.preventDefault();valider()}};$("q").oninput=()=>{vocalActif=false;const q=$("q");q.style.height="auto";q.style.height=q.scrollHeight+"px"};
 $("fich").onchange=$("photo").onchange=e=>{versChat();if(!$("fil").querySelector(".col")||$("fil").querySelector("h1"))$("fil").textContent="";joindre(e)};
 $("neuf").onclick=()=>{temporaire=false;nouveau()};$("burger").onclick=e=>{e.stopPropagation();$("cote").classList.toggle("ouvert")};$("centre").onclick=fermerCote;
-$("regl").onclick=()=>{$("url").value=url;$("code").value=code;$("etat").textContent=etatSync;$("voix").textContent="";for(const v of voixFr())$("voix").add(new Option(v.name,v.name));$("vit").value=garde("zr")||"1";$("dr").showModal()};
+$("regl").onclick=()=>{$("url").value=url;$("code").value=code;$("etat").textContent=etatSync;$("voix").textContent="";for(const v of voixFr())$("voix").add(new Option(v.name,v.name));$("vit").value=garde("zr")||"1";$("tics").value=listeTics().join(", ");$("dr").showModal()};
+$("tics").onchange=()=>garde("ztics",$("tics").value);
 $("fermer").onclick=()=>$("dr").close();$("oublier").onclick=()=>{code="";garde("zc","");$("code").value="";$("etat").textContent="Code effacé de cet appareil."};$("voix").onchange=()=>garde("zv",$("voix").value);$("vit").onchange=()=>garde("zr",$("vit").value);if(synth)synth.getVoices();
 $("ok").onclick=async()=>{let u=$("url").value.trim().replace(/\/+$/,"");if(u&&!/^https?:\/\//.test(u))u="https://"+u;if(!/^https:\/\/[^/]+\.workers\.dev$/.test(u)){$("etat").textContent="L'adresse doit finir par .workers.dev";return}url=u;code=$("code").value.trim();garde("zu",url);garde("zc",code);$("etat").textContent="Test…";try{await appel("/ping",{});$("etat").textContent="✅ Cerveau connecté.";await synchroniser();$("etat").textContent="✅ Cerveau connecté. "+etatSync}catch(e){$("etat").textContent=e.message}};
 apresSync=()=>{relire();navigation();const c=conv();if(c&&!occupe&&!$("pied").hidden&&!(lecteur&&$("fil").querySelector(".lec")))rendre(c.msgs)};
