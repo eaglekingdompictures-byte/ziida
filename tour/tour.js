@@ -1,5 +1,5 @@
 const $=i=>document.getElementById(i);
-let url="",jeton="",etat={},minuterie,journal=[],range=true;
+let conso=null,url="",jeton="",etat={},minuterie,journal=[],range=true;
 try{url=localStorage.getItem("tu")||""}catch(e){}
 $("url").value=url;
 const transcrire=async(audio,ponctuer)=>(await appel("/admin/transcrire",{audio,ponctuer})).texte;
@@ -17,14 +17,15 @@ tuile("secu","Alertes (24 h)",String(rates),rates?"Vérifiez le journal":"Aucune
 tuile("nadege","Tâches",String(t.length),proche?"Prochaine : "+quand(proche.q)+" · "+proche.t:"Aucune échéance à venir");
 tuile("carnet","Idées notées",String((etat.idees||[]).length),"Carnet d'amélioration");
 tuile("regles","Mes consignes",etat.principes||etat.consignes?"Définies":"À écrire",etat.romance?"Mode Romance activé":"Mode Romance désactivé");
+if(conso&&!conso.absent)tuile("secu","Quota gratuit du jour",(conso.epuise?100:Math.min(99,Math.round(conso.utilise/conso.plafond*100)))+" %",conso.epuise?"Épuisé : revient à minuit (Ouagadougou)":"Utilisé (estimation)");
 const r=$("recents");r.textContent=journal.length?"":"Aucun événement.";for(const x of journal.slice(-4).reverse())r.appendChild(el("div","ligne",quand(x.date)+" · "+x.texte));
 $("pastille").textContent=etat.stop?"● Ziida arrêtée":"● Ziida en marche";$("pastille").className="pastille"+(etat.stop?" arret":"")}
-function sortir(){journal=[];jeton="";etat={};$("tuiles").textContent=$("recents").textContent="";$("dedans").hidden=true;$("porte").hidden=false;$("securite").textContent=$("taches").textContent=$("idees").textContent=$("rep").textContent="";for(const i of ["charte","principes","consignes","dem","idee","tache","evTitre","evQuand","mA","mObjet","mTexte"])$(i).value="";for(const i of ["tgEtat","gEtat","gRetour","gListe"])$(i).textContent="";$("tgLien").hidden=$("gLien").hidden=true}
+function sortir(){conso=null;journal=[];jeton="";etat={};$("tuiles").textContent=$("recents").textContent="";$("dedans").hidden=true;$("porte").hidden=false;$("securite").textContent=$("taches").textContent=$("idees").textContent=$("rep").textContent="";for(const i of ["charte","principes","consignes","dem","idee","tache","evTitre","evQuand","mA","mObjet","mTexte"])$(i).value="";for(const i of ["tgEtat","gEtat","gRetour","gListe"])$(i).textContent="";$("tgLien").hidden=$("gLien").hidden=true}
 function inactif(){clearTimeout(minuterie);minuterie=setTimeout(()=>{if(jeton)sortir()},600000)}
 document.addEventListener("click",inactif);document.addEventListener("keydown",inactif);
 $("sortir").onclick=sortir;
 $("entrer").onclick=async()=>{let u=$("url").value.trim().replace(/\/+$/,"");if(!/^https?:/.test(u))u="https://"+u;if(!/^https:\/\/[^/]+\.workers\.dev$/.test(u)){$("etat").textContent="Adresse en .workers.dev attendue.";return}url=u;$("etat").textContent="Vérification…";
-try{const d=await appel("/admin/entrer",{admin:$("admin").value.trim(),totp:$("totp").value.trim()});jeton=d.jeton;try{localStorage.setItem("tu",url)}catch(e){}$("admin").value=$("totp").value="";$("etat").textContent="";const l=await appel("/admin/lire",{});etat=l.etat||{};$("porte").hidden=true;$("dedans").hidden=false;ouvrir("accueil");voir(l);inactif()}catch(e){$("etat").textContent=e.message}};
+try{const d=await appel("/admin/entrer",{admin:$("admin").value.trim(),totp:$("totp").value.trim()});jeton=d.jeton;try{localStorage.setItem("tu",url)}catch(e){}$("admin").value=$("totp").value="";$("etat").textContent="";const l=await appel("/admin/lire",{});etat=l.etat||{};$("porte").hidden=true;$("dedans").hidden=false;ouvrir("accueil");voir(l);inactif();appel("/admin/quota",{}).then(q=>{conso=q;accueil()}).catch(()=>{})}catch(e){$("etat").textContent=e.message}};
 $("cle").onclick=()=>{const a="ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";$("clef").textContent=[...crypto.getRandomValues(new Uint8Array(32))].map(b=>a[b%32]).join("")};
 const quand=t=>t?new Date(t).toLocaleString("fr-FR",{dateStyle:"medium",timeStyle:"short"}):"sans date";
 async function sauver(){try{await appel("/admin/ecrire",{etat});return true}catch(e){alert(e.message);return false}}

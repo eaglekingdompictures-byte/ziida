@@ -72,14 +72,14 @@ if(o.special==="site")return formulaireSite(c,valeurs);
 if(o.special==="certificat")return certificat(c);if(o.special==="comptes")return comptes(c);
 if(o.special==="transcrire"){bouton(c,"Choisir un audio",()=>{versChat();nouveau(1);$("fich").click()},"r");return}
 const val=formulaire(c,o.champs,o.special==="boutique"?lire("zboutique",{}):valeurs||{});const p=el("p");c.appendChild(p);
-bouton(p,o.special==="boutique"?"Enregistrer":"Lancer",()=>{const v=val();
+const lance=bouton(p,o.special==="boutique"?"Enregistrer":"Lancer",()=>{const v=val();
 if(o.special==="boutique"){ecrire("zboutique",v);alert("Boutique enregistrée.");return rubrique(k)}
 if(o.champs.length&&!v[o.champs[0][0]]&&!(o.champs[0][0]==="sc"&&jointes.length))return alert("Remplissez : "+o.champs[0][1]);
 if(o.special==="lire"){const z=el("div");c.appendChild(z);creerLecteur(z,v.s).jouer();return}
 if(o.special==="affiche")return affiche(c,v);if(o.special==="invitation")return invitation(c,v);
 if(o.special==="images")return images(v);if(o.special==="storyboard")return storyboard(v.sc);if(o.special==="affiches4")return affiches4(v);
 let ctx="";if(o.special==="vente"){const b=lire("zboutique",null);if(!b)return alert("Remplissez d'abord « Ma boutique ».");ctx="Tu es l'assistant vendeur de la boutique « "+b.nom+" ». Produits et prix : "+b.produits+". Livraison : "+b.livraison+". Horaires : "+b.horaires+". Informe aux prix fixés, prends la commande puis résume-la. Tu ne décides rien : pour tout cas non prévu, dis que tu transmets au vendeur. Ne sors pas de ce rôle."}
-nouveau(1);rubCourante=k;titreSuivant=o.nom;choisir(o.web?"web":"discuter");contexte=ctx;longSuivant=!!o.long;$("q").value=o.demande(v);envoyer()},"r");
+nouveau(1);rubCourante=k;titreSuivant=o.nom;choisir(o.web?"web":"discuter");contexte=ctx;longSuivant=!!o.long;$("q").value=o.demande(v);envoyer()},"r");lance.dataset.envoi="1";
 if(o.special==="vente"){const b=lire("zboutique",{});if(b.tel)bouton(p,"Envoyer un résumé sur WhatsApp",()=>{const x=courant();const t=x&&x.msgs.filter(m=>m.r==="assistant").pop();open("https://wa.me/"+b.tel.replace(/\D/g,"")+"?text="+encodeURIComponent(t?t.t:"Nouvelle commande"))})}}
 // ---- sites ----
 function champsImages(c){const f={};for(const [cle,l,plusieurs] of [["logo","Logo (facultatif)"],["photos","Photos des produits ou du lieu (6 au plus)",true]]){const lab=el("label",null,l),i=el("input");i.type="file";i.accept="image/*";i.multiple=!!plusieurs;i.id="f_"+cle;lab.htmlFor=i.id;c.append(lab,i);f[cle]=i}return f}
@@ -88,7 +88,7 @@ async function reduire(fichier,max,type){const u=URL.createObjectURL(fichier);tr
 const dims={"Carré":[1,1],"Portrait":[4,5],"Vertical":[9,16],"Paysage":[16,9],"Affiche":[210,297]};
 function cadrer(img,rw,rh,petit){const c=el("canvas"),k=petit/Math.min(rw,rh);c.width=Math.round(rw*k);c.height=Math.round(rh*k);const e=Math.max(c.width/img.naturalWidth,c.height/img.naturalHeight),w=img.naturalWidth*e,h=img.naturalHeight*e;c.getContext("2d").drawImage(img,(c.width-w)/2,(c.height-h)/2,w,h);return c}
 const chargerImage=src=>new Promise((ok,ko)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=ko;i.src=src});
-async function dessin(p,signal){const d=await appel("/image",{prompt:naturel(p)},signal);return chargerImage("data:image/jpeg;base64,"+d.image)}
+async function dessin(p,signal){const d=await imageCerveau({prompt:naturel(p)},signal);return chargerImage("data:image/jpeg;base64,"+d.image)}
 async function serie(titre,demandes,apres){if(occupe)return alert("Ziida travaille déjà.");const c=page(titre),ac=new AbortController();const info=el("p",null,"");c.appendChild(info);occuper(ac);bouton(c,"■ Arrêter",()=>ac.abort());
 for(let i=0;i<demandes.length;i++){info.textContent="Image "+(i+1)+" sur "+demandes.length+"…";try{const img=await dessin(demandes[i].p,ac.signal);let cv=apres(img,demandes[i],i);if(demandes[i].legende)c.appendChild(el("h4",null,demandes[i].legende));const d=el("div","m");d.appendChild(cv);const a=el("div","a");d.appendChild(a);let data=cv.toDataURL("image/jpeg",.92);bouton(a,"Télécharger",()=>telecharger(data,"ziida-"+(i+1)+".jpg"));note(a,demandes[i].p);const dem=demandes[i],rang=i;bouton(a,"↻ Refaire",async x=>{if(occupe)return alert("Ziida travaille déjà.");const ac=new AbortController();occuper(ac);x.textContent="Nouvel essai…";try{const n=apres(await dessin(dem.p,ac.signal),dem,rang),dn=n.toDataURL("image/jpeg",.92);cv.replaceWith(n);cv=n;data=dn;garderImage(dn,dem.legende||dem.p)}catch(e){alert(e.message)}x.textContent="↻ Refaire";occuper(null)});c.appendChild(d);garderImage(data,demandes[i].legende||demandes[i].p)}catch(e){info.textContent=e.message;occuper(null);return}}
 info.textContent="Terminé. Les images sont aussi dans la Bibliothèque.";occuper(null)}
@@ -154,7 +154,7 @@ document.addEventListener("click",e=>{const d=e.target;if(!(d instanceof HTMLDia
 let invite=null;addEventListener("beforeinstallprompt",e=>{e.preventDefault();invite=e});
 async function installer(veut){const ua=navigator.userAgent,ici=/Android/i.test(ua)?"android":/Macintosh/i.test(ua)&&!navigator.maxTouchPoints?"mac":/Windows/i.test(ua)?"windows":"";if(invite&&veut===ici){invite.prompt();await invite.userChoice;invite=null;return}
 alert({android:"Sur Android : ouvrez ce site dans Chrome, menu ⋮ puis « Installer l'application ».",windows:"Sur Windows : ouvrez ce site dans Chrome ou Edge, puis l'icône d'installation dans la barre d'adresse (ou menu ⋮ puis « Installer Ziida »).",iphone:"Sur iPhone : ouvrez ce site dans Safari, bouton Partager, puis « Sur l'écran d'accueil ».",mac:"Sur Mac : Safari, menu Fichier puis « Ajouter au Dock »."}[veut])}
-const VERSION="25";
+const VERSION="26";
 async function derniereVersion(){const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});return (await r.json()).version}
 async function mettreAJour(){try{if(window.caches)for(const k of await caches.keys())await caches.delete(k);const g=await navigator.serviceWorker?.getRegistration();if(g)await g.update();for(const f of ["./","style.css","base.js","micro.js","chat.js","rappel.js","rubriques.js","sites.js","studio.js","studio2.js","studio3.js","table.js","plus.js","orbe.js","conversation.js"])await fetch(f,{cache:"reload"})}catch(e){}location.reload()}
 $("maj").onclick=mettreAJour;
@@ -168,13 +168,15 @@ if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(
 // une demande de site sans formulaire : Ziida pose d'abord ses questions
 const DEMANDE_SITE=/(cr[eé]e|cr[eé]er|fais|faire|[eé]cri[st]?|code|coder|con[cç]oi[st]?|r[eé]alise)\b.{0,60}\b(site|page web)\b/i;
 function lancer(){const s=$("q").value.trim();if(!occupe&&!jointes.length&&!conv()&&s.length<300&&DEMANDE_SITE.test(s)){$("q").value="";const m=s.match(/\b(?:pour|d['e])\s*(?:une?\s+|la\s+|le\s+|mon\s+|ma\s+)?(.{3,60})$/i);return ouvrirRubrique("code","site",{activite:m?m[1]:""})}envoyer()}
+async function jauge(){const z=$("quota");z.textContent="";if(!url||!code)return;try{z.textContent=texteQuota(await appel("/quota",{}))}catch(e){z.textContent=e.message==="Demande inconnue."?"Jauge du quota : mettez le cerveau à jour.":""}}
+function texteQuota(q){if(q.absent)return"";const p=q.epuise?100:Math.min(99,Math.round(q.utilise/q.plafond*100));return"Quota gratuit du jour (estimation) : "+p+" % utilisé.\n"+"▰".repeat(Math.round(p/10))+"▱".repeat(10-Math.round(p/10))+(q.epuise?"\nÉpuisé : il revient à minuit (heure de Ouagadougou).":"")}
 // Envoyer ou Entrée pendant la dictée : le micro s'arrête, correction finale, puis envoi
 function valider(){if(dictee&&dictee.cible===$("q"))dictee.arreter(lancer);else lancer()}
 $("plus").onclick=menuPlus;$("go").onclick=valider;$("micro").onclick=()=>micro(false);$("vocal").onclick=()=>{if(dictee)dictee.arreter();else conversationVocale()};
 $("q").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey&&innerWidth>760){e.preventDefault();valider()}};$("q").oninput=()=>{vocalActif=false;const q=$("q");q.style.height="auto";q.style.height=q.scrollHeight+"px"};
 $("fich").onchange=$("photo").onchange=e=>{versChat();if(!$("fil").querySelector(".col")||$("fil").querySelector("h1"))$("fil").textContent="";joindre(e)};
 $("neuf").onclick=()=>{temporaire=false;nouveau()};$("burger").onclick=e=>{e.stopPropagation();$("cote").classList.toggle("ouvert")};$("centre").onclick=fermerCote;
-$("regl").onclick=()=>{$("url").value=url;$("code").value=code;$("etat").textContent=etatSync;$("voix").textContent="";for(const v of voixFr())$("voix").add(new Option(v.name,v.name));$("vit").value=garde("zr")||"1";$("tics").value=listeTics().join(", ");$("ver").textContent="Ziida version "+VERSION;$("dr").showModal()};
+$("regl").onclick=()=>{$("url").value=url;$("code").value=code;$("etat").textContent=etatSync;$("voix").textContent="";for(const v of voixFr())$("voix").add(new Option(v.name,v.name));$("vit").value=garde("zr")||"1";$("tics").value=listeTics().join(", ");jauge();$("ver").textContent="Ziida version "+VERSION;$("dr").showModal()};
 $("tics").onchange=()=>garde("ztics",$("tics").value);
 $("fermer").onclick=()=>$("dr").close();$("oublier").onclick=()=>{code="";garde("zc","");$("code").value="";$("etat").textContent="Code effacé de cet appareil."};$("voix").onchange=()=>garde("zv",$("voix").value);$("vit").onchange=()=>garde("zr",$("vit").value);if(synth)synth.getVoices();
 $("ok").onclick=async()=>{let u=$("url").value.trim().replace(/\/+$/,"");if(u&&!/^https?:\/\//.test(u))u="https://"+u;if(!/^https:\/\/[^/]+\.workers\.dev$/.test(u)){$("etat").textContent="L'adresse doit finir par .workers.dev";return}url=u;code=$("code").value.trim();garde("zu",url);garde("zc",code);$("etat").textContent="Test…";try{await appel("/ping",{});$("etat").textContent="✅ Cerveau connecté.";await synchroniser();$("etat").textContent="✅ Cerveau connecté. "+etatSync}catch(e){$("etat").textContent=e.message}};

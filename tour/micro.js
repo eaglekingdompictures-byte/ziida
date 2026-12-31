@@ -38,12 +38,10 @@ const poser=t=>{cible.value=t;champChange(cible)};
 // ajoute à la suite de ce qui est à l'écran (y compris vos retouches à la main)
 const ajouter=t=>{const v=cible.value.replace(/\s+$/,"");poser((v?v+" ":"")+t);depuis=(depuis+" "+t).trim()};
 function traiter(blob){file=file.then(async()=>{if(annule||blob.size<1200)return;try{let t=(await transcrire(await b64(blob),false)).trim();if(PARASITES.test(t))return;if(enDiscussion(cible))t=sansTics(t);
-// correction au fil de l'eau, avant l'affichage : le texte déjà écrit ne bouge pas
-if(t&&typeof corriger==="function"&&!fini){try{const c=(await vite(corriger(t),3500)).trim();if(c&&fidele(t,c))t=c}catch(e){}}
 if(t&&!annule)ajouter(t)}catch(e){echec=e;info.textContent=e.message}})}
 function ouvrir(){const r=new MediaRecorder(flux),sac=[];rec=r;debutPart=Date.now();silence=0;parle=false;r.ondataavailable=e=>{if(e.data.size)sac.push(e.data)};r.stopped=new Promise(ok=>r.onstop=()=>{if(r.parle)traiter(new Blob(sac,{type:r.mimeType}));ok()});r.start(500)}
 function fermer(){if(!rec)return Promise.resolve();const r=rec;rec=null;r.parle=parle;if(r.state!=="inactive")r.stop();return r.stopped}
-async function corrige(delai=8000){await file;if(annule||!depuis||typeof corriger!=="function")return;
+async function corrige(delai=15000){await file;if(annule||!depuis||typeof corriger!=="function")return;
 const ecran=cible.value.replace(/\s+$/,"");if(!ecran.endsWith(depuis))return; // vous avez retouché : on ne touche à rien
 info.textContent="Je corrige l'orthographe et la ponctuation…";
 try{const t=(await Promise.race([corriger(depuis),new Promise((_,ko)=>setTimeout(()=>ko(new Error("lent")),delai))])).trim();
@@ -67,8 +65,10 @@ async function terminer(suite){if(fini)return;fini=true;oui.disabled=non.disable
 if(envoi){cancelAnimationFrame(anim);boite.classList.add("envoi");info.textContent="J'envoie…"}else info.textContent="Un instant…";
 const coupe=fermer().then(()=>flux.getTracks().forEach(t=>t.stop()));await coupe;
 let pret=true;try{await vite(file,envoi?15000:60000)}catch(e){pret=false}
-if(pret)await corrige(envoi?3000:8000);ranger();if(echec&&cible.value===origine)alert(echec.message);else if(typeof suite==="function")suite();else if(apres)apres();else cible.focus()}
+if(pret)await corrige(envoi?6000:15000);ranger();if(echec&&cible.value===origine)alert(echec.message);else if(typeof suite==="function")suite();else if(apres)apres();else cible.focus()}
 dictee={cible,arreter:terminer};oui.onclick=()=>terminer();non.onclick=()=>{annule=true;fermer();poser(origine);ranger()};ouvrir();dessine()}
+// toucher « Créer », « Ajouter », « Enregistrer »… pendant la dictée : le micro s'arrête, correction, puis l'action part
+document.addEventListener("click",e=>{const b=e.target&&e.target.closest&&e.target.closest("button[data-envoi]");if(!b||!dictee||b.disabled)return;e.preventDefault();e.stopImmediatePropagation();dictee.arreter(()=>b.click())},true);
 // un micro sur chaque champ de saisie, et des zones qui s'agrandissent avec le texte
 function grandir(t){if(t.tagName!=="TEXTAREA")return;const max=t.closest(".saisie")?220:420;t.style.height="auto";t.style.height=Math.min(max,t.scrollHeight+2)+"px";t.style.overflowY=t.scrollHeight>max?"auto":"hidden"}
 document.addEventListener("input",e=>grandir(e.target));
