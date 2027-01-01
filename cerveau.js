@@ -19,7 +19,7 @@ Ne prétends jamais avoir fait une action que tu ne peux pas faire. Pour une dem
 const REGLES_IMAGE = accord => "Rules: if it asks for nudity, erotic or sexual content, or bloody gore, answer only REFUS. Drawings, comics, paintings, animation, illustrated posters, satire and battle scenes about anyone, named or not, are allowed. Realistic scenes with invented characters or with people who have died are allowed." + (accord ? " The user states they have the consent of the real person shown." : " If it asks for a realistic photo or video-like picture of a real person who is still alive (not a drawing), answer only ACCORD.");
 const INTERDIT = /\b(nu|nue|nus|nues|nudit[eé]\w*|nude|naked|topless|porn\w*|sex\w*|seins|breasts?|genital\w*|g[eé]nita\w*|d[eé]shabill\w*|undress\w*|lingerie|[eé]rot\w*)\b/i;
 // adresses autorisées : Cloudflare Pages (actuelles), puis Render (anciennes)
-const SITES = ["https://ziida.pages.dev", "https://ziida.onrender.com"], TOURS = ["https://ziida-tour-k7q3m9x2.pages.dev", "https://ziida-tour-k7q3m9x2.onrender.com"];
+const SITES = ["https://ziida.pages.dev", "https://ziida.onrender.com"], TOURS = ["https://ziida-tour-k7q3m9x2.eaglekingdompictures.workers.dev", "https://ziida-tour-k7q3m9x2.pages.dev", "https://ziida-tour-k7q3m9x2.onrender.com"];
 const entetes = o => ({ "Access-Control-Allow-Origin": o || SITES[0], "Access-Control-Allow-Headers": "Content-Type,X-Code,X-Jeton", "Access-Control-Allow-Methods": "POST,OPTIONS", "Vary": "Origin", "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store" });
 const rep = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "Content-Type": "application/json" } });
 
