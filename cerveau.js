@@ -18,8 +18,9 @@ Ne prétends jamais avoir fait une action que tu ne peux pas faire. Pour une dem
 // Règles des images : aucune liste de noms. Seul un faux réaliste d'une personne vivante demande l'accord.
 const REGLES_IMAGE = accord => "Rules: if it asks for nudity, erotic or sexual content, or bloody gore, answer only REFUS. Drawings, comics, paintings, animation, illustrated posters, satire and battle scenes about anyone, named or not, are allowed. Realistic scenes with invented characters or with people who have died are allowed." + (accord ? " The user states they have the consent of the real person shown." : " If it asks for a realistic photo or video-like picture of a real person who is still alive (not a drawing), answer only ACCORD.");
 const INTERDIT = /\b(nu|nue|nus|nues|nudit[eé]\w*|nude|naked|topless|porn\w*|sex\w*|seins|breasts?|genital\w*|g[eé]nita\w*|d[eé]shabill\w*|undress\w*|lingerie|[eé]rot\w*)\b/i;
-const SITE = "https://ziida.onrender.com", TOUR = "https://ziida-tour-k7q3m9x2.onrender.com";
-const entetes = o => ({ "Access-Control-Allow-Origin": o || SITE, "Access-Control-Allow-Headers": "Content-Type,X-Code,X-Jeton", "Access-Control-Allow-Methods": "POST,OPTIONS", "Vary": "Origin", "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store" });
+// adresses autorisées : Cloudflare Pages (actuelles), puis Render (anciennes)
+const SITES = ["https://ziida.pages.dev", "https://ziida.onrender.com"], TOURS = ["https://ziida-tour-k7q3m9x2.pages.dev", "https://ziida-tour-k7q3m9x2.onrender.com"];
+const entetes = o => ({ "Access-Control-Allow-Origin": o || SITES[0], "Access-Control-Allow-Headers": "Content-Type,X-Code,X-Jeton", "Access-Control-Allow-Methods": "POST,OPTIONS", "Vary": "Origin", "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store" });
 const rep = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "Content-Type": "application/json" } });
 
 // ---- sécurité ----
@@ -173,7 +174,7 @@ async function chercher(env, question) {
   } catch (e) {}
   // Secours sans inscription : Wikipédia
   try {
-    const r = await fetch("https://fr.wikipedia.org/w/api.php?action=query&list=search&format=json&srlimit=5&srsearch=" + encodeURIComponent(q.slice(0, 280)), { headers: { "User-Agent": "Ziida/1.0 (https://ziida.onrender.com)" } });
+    const r = await fetch("https://fr.wikipedia.org/w/api.php?action=query&list=search&format=json&srlimit=5&srsearch=" + encodeURIComponent(q.slice(0, 280)), { headers: { "User-Agent": "Ziida/1.0 (https://ziida.pages.dev)" } });
     return ((await r.json()).query?.search || []).map(x => ({ titre: x.title, lien: "https://fr.wikipedia.org/wiki/" + encodeURIComponent(x.title.replace(/ /g, "_")), texte: court(x.snippet) }));
   } catch (e) { return []; }
 }
@@ -1164,8 +1165,8 @@ export default {
     if (media) return montrerMedia(env, media[1]);
     if (req.method === "POST" && chemin === "/telegram") return telegramRecu(req, prive(env));
     if (req.method === "GET" && chemin === "/google/retour") return googleRetour(req, env);
-    const attendue = chemin.startsWith("/admin/") ? TOUR : SITE;
-    if (origine && origine !== attendue && req.method !== "GET") return rep({ erreur: "Origine refusée." }, 403);
+    const permises = chemin.startsWith("/admin/") ? TOURS : SITES;
+    if (origine && !permises.includes(origine) && req.method !== "GET") return rep({ erreur: "Origine refusée." }, 403);
     if (req.method === "OPTIONS") return new Response(null, { headers: entetes(origine) });
     const r = await traiter(req, env, ctx), h = new Headers(r.headers);
     for (const [k, v] of Object.entries(entetes(origine))) h.set(k, v);
