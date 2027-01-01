@@ -1,4 +1,4 @@
-// Ziida — le « cerveau » (Cloudflare Worker). Liaison Workers AI : AI. Secrets : CODE (site), ADMIN et TOTP (tour de contrôle). Facultatifs : GROQ_KEY, TAVILY_KEY, TELEGRAM_TOKEN, GOOGLE_ID, GOOGLE_SECRET. Stockage KV (synchronisation) : DONNEES.
+// Ziida — le « cerveau » (Cloudflare Worker). Liaison Workers AI : AI. Secrets : CODE (site), ADMIN et TOTP (tour de contrôle). Facultatifs : GROQ_KEY, GEMINI_KEY, TAVILY_KEY, TELEGRAM_TOKEN, GOOGLE_ID, GOOGLE_SECRET. Stockage KV (synchronisation) : DONNEES.
 // « rapides » pour la discussion courante, « forts » pour le code, les longs textes et les débats
 const RAPIDES = ["@cf/google/gemma-4-26b-a4b-it", "@cf/openai/gpt-oss-20b", "@cf/meta/llama-3.3-70b-instruct-fp8-fast"];
 const FORTS = ["@cf/openai/gpt-oss-120b", "@cf/google/gemma-4-26b-a4b-it", "@cf/openai/gpt-oss-20b", "@cf/meta/llama-3.3-70b-instruct-fp8-fast"];
@@ -80,15 +80,51 @@ async function parler(env, messages, max = 2048, fort = false) {
       } catch (e) { erreur = String(e.message || e); }
     }
   }
-  if (env.GROQ_KEY) {
-    const r = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-      method: "POST", headers: { Authorization: "Bearer " + env.GROQ_KEY, "Content-Type": "application/json" },
-      body: JSON.stringify({ model: "openai/gpt-oss-120b", messages, max_tokens: max }) });
-    if (r.ok) return { texte: lire(await r.json()), relais: "groq" };
-    erreur = "Groq " + r.status;
-  }
+  const s = await secours(env, messages, max);
+  if (s.texte) return s;
+  erreur = s.erreur || erreur;
   throw new Error(erreur || "aucun relais de texte");
 }
+
+// ---- relais de secours (facultatifs) quand Cloudflare ne répond plus : Groq, puis Gemini ----
+const SECOURS = [
+  { nom: "groq", cle: "GROQ_KEY", adresse: "https://api.groq.com/openai/v1/chat/completions", modeles: ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"] },
+  { nom: "gemini", cle: "GEMINI_KEY", adresse: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", modeles: ["gemini-3.8-flash", "gemini-3.5-flash-lite"] }
+];
+async function demander(env, r, modele, messages, max) {
+  const corps = { model: modele, messages, max_tokens: r.nom === "groq" ? Math.min(max, 4000) : max, ...(/gpt-oss/.test(modele) ? { reasoning_effort: "low" } : {}) };
+  const rep_ = await fetch(r.adresse, { method: "POST", headers: { Authorization: "Bearer " + env[r.cle], "Content-Type": "application/json" }, body: JSON.stringify(corps) });
+  if (!rep_.ok) throw new Error(r.nom + " " + rep_.status);
+  const t = lire(await rep_.json()).replace(/<think>[\s\S]*?<\/think>/g, "").trim();
+  if (!t) throw new Error(r.nom + " : réponse vide");
+  return t;
+}
+async function secours(env, messages, max) {
+  let erreur = "";
+  for (const r of SECOURS) {
+    if (!env[r.cle]) continue;
+    for (const m of r.modeles) {
+      try { return { texte: await demander(env, r, m, messages, max), relais: r.nom }; }
+      catch (e) { erreur = String(e.message || e); if (/ (401|403)$/.test(erreur)) break; }
+    }
+  }
+  return { erreur };
+}
+async function testerRelais(env) {
+  const l = [];
+  for (const r of SECOURS) {
+    if (!env[r.cle]) { l.push({ nom: r.nom, absent: true }); continue; }
+    let erreur = "";
+    for (const m of r.modeles) {
+      try { await demander(env, r, m, [{ role: "user", content: "Réponds : oui" }], 200); l.push({ nom: r.nom, ok: true, modele: m }); erreur = ""; break; }
+      catch (e) { erreur = String(e.message || e).slice(0, 120); }
+    }
+    if (erreur) l.push({ nom: r.nom, erreur });
+  }
+  return { relais: l };
+}
+// les données de l'administrateur (mails, agenda, dictées de la tour) ne partent jamais chez Gemini, dont l'offre gratuite réutilise ce qu'elle reçoit
+const prive = env => { const e = Object.create(env); e.GEMINI_KEY = ""; return e; };
 
 // mot à mot : les différents modèles n'envoient pas tous le même format
 function morceau(j) {
@@ -180,8 +216,19 @@ async function voir(env, image, question) {
   throw err || new Error("Je n'ai pas réussi à regarder cette image.");
 }
 
+async function transcrireGroq(env, audio, langue) {
+  const o = Uint8Array.from(atob(audio), c => c.charCodeAt(0)), tete = String.fromCharCode(...o.subarray(0, 12));
+  const type = tete.startsWith("OggS") ? "ogg" : tete.startsWith("RIFF") ? "wav" : tete.slice(4, 8) === "ftyp" ? "m4a" : tete.startsWith("ID3") ? "mp3" : "webm";
+  const f = new FormData(); f.append("file", new Blob([o]), "audio." + type); f.append("model", "whisper-large-v3-turbo"); f.append("language", langue); f.append("response_format", "verbose_json");
+  const r = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", { method: "POST", headers: { Authorization: "Bearer " + env.GROQ_KEY }, body: f });
+  if (!r.ok) throw new Error("Transcription impossible (quota du jour et relais Groq " + r.status + ").");
+  return r.json();
+}
 async function ecouter(env, d) {
-  const r = await env.AI.run("@cf/openai/whisper-large-v3-turbo", { audio: String(d.audio || ""), language: d.langue === "en" ? "en" : "fr" });
+  const langue = d.langue === "en" ? "en" : "fr";
+  let r;
+  try { r = await env.AI.run("@cf/openai/whisper-large-v3-turbo", { audio: String(d.audio || ""), language: langue }); }
+  catch (e) { if (!env.GROQ_KEY) throw e; r = await transcrireGroq(env, String(d.audio || ""), langue); }
   let texte = (r.text || "").trim();
   if (d.ponctuer && texte.split(/\s+/).length > 4) {
     try {
@@ -551,7 +598,7 @@ async function quota(env) {
   if (!env.DONNEES) return { absent: true };
   await fileConso;
   const c = JSON.parse((await env.DONNEES.get(cleConso())) || "{}");
-  return { utilise: Math.round(c.n || 0), plafond: PLAFOND, epuise: !!c.epuise };
+  return { utilise: Math.round(c.n || 0), plafond: PLAFOND, epuise: !!c.epuise, secours: SECOURS.filter(r => env[r.cle]).map(r => r.nom) };
 }
 
 // ---- tour de contrôle : code administrateur + code à 6 chiffres ----
@@ -574,12 +621,13 @@ async function tour(req, env, d, chemin, ip) {
     await env.DONNEES.put("admin", t); return rep({ ok: true });
   }
   if (chemin === "/admin/quota") return rep(await quota(env));
-  if (chemin === "/admin/transcrire") return rep(await ecouter(env, d));
-  if (chemin === "/admin/corriger") return rep(await corriger(env, d));
+  if (chemin === "/admin/relais") return rep(await testerRelais(env));
+  if (chemin === "/admin/transcrire") return rep(await ecouter(prive(env), d));
+  if (chemin === "/admin/corriger") return rep(await corriger(prive(env), d));
   if (chemin === "/admin/chat") {
     const perso = await donneesPerso(env, (d.messages || []).slice(-1)[0]?.content || "");
     if (perso) d.sansWeb = true;
-    return rep(await discuter(env, d, await lireAdmin(env), CONSIGNE + " Ici tu es Nadège, assistante de l'administrateur : rien n'est envoyé, publié ou payé sans son accord." + perso));
+    return rep(await discuter(prive(env), d, await lireAdmin(env), CONSIGNE + " Ici tu es Nadège, assistante de l'administrateur : rien n'est envoyé, publié ou payé sans son accord." + perso));
   }
   if (chemin === "/admin/telegram") return rep(await telegramAdmin(env, d, new URL(req.url).origin));
   if (chemin === "/admin/google") try { return rep(await googleAdmin(env, d, new URL(req.url).origin)); } catch (e) { return rep({ erreur: e.message }, 502); }
@@ -592,7 +640,7 @@ export default {
     const origine = req.headers.get("Origin"), chemin = new URL(req.url).pathname;
     const site = req.method === "GET" && chemin.match(/^\/s\/([a-z0-9-]{3,60})$/);
     if (site) return montrerSite(env, site[1]);
-    if (req.method === "POST" && chemin === "/telegram") return telegramRecu(req, env);
+    if (req.method === "POST" && chemin === "/telegram") return telegramRecu(req, prive(env));
     if (req.method === "GET" && chemin === "/google/retour") return googleRetour(req, env);
     const attendue = chemin.startsWith("/admin/") ? TOUR : SITE;
     if (origine && origine !== attendue && req.method !== "GET") return rep({ erreur: "Origine refusée." }, 403);

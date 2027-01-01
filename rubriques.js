@@ -154,7 +154,7 @@ document.addEventListener("click",e=>{const d=e.target;if(!(d instanceof HTMLDia
 let invite=null;addEventListener("beforeinstallprompt",e=>{e.preventDefault();invite=e});
 async function installer(veut){const ua=navigator.userAgent,ici=/Android/i.test(ua)?"android":/Macintosh/i.test(ua)&&!navigator.maxTouchPoints?"mac":/Windows/i.test(ua)?"windows":"";if(invite&&veut===ici){invite.prompt();await invite.userChoice;invite=null;return}
 alert({android:"Sur Android : ouvrez ce site dans Chrome, menu ⋮ puis « Installer l'application ».",windows:"Sur Windows : ouvrez ce site dans Chrome ou Edge, puis l'icône d'installation dans la barre d'adresse (ou menu ⋮ puis « Installer Ziida »).",iphone:"Sur iPhone : ouvrez ce site dans Safari, bouton Partager, puis « Sur l'écran d'accueil ».",mac:"Sur Mac : Safari, menu Fichier puis « Ajouter au Dock »."}[veut])}
-const VERSION="26";
+const VERSION="27";
 async function derniereVersion(){const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});return (await r.json()).version}
 async function mettreAJour(){try{if(window.caches)for(const k of await caches.keys())await caches.delete(k);const g=await navigator.serviceWorker?.getRegistration();if(g)await g.update();for(const f of ["./","style.css","base.js","micro.js","chat.js","rappel.js","rubriques.js","sites.js","studio.js","studio2.js","studio3.js","table.js","plus.js","orbe.js","conversation.js"])await fetch(f,{cache:"reload"})}catch(e){}location.reload()}
 $("maj").onclick=mettreAJour;
@@ -169,7 +169,7 @@ if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(
 const DEMANDE_SITE=/(cr[eé]e|cr[eé]er|fais|faire|[eé]cri[st]?|code|coder|con[cç]oi[st]?|r[eé]alise)\b.{0,60}\b(site|page web)\b/i;
 function lancer(){const s=$("q").value.trim();if(!occupe&&!jointes.length&&!conv()&&s.length<300&&DEMANDE_SITE.test(s)){$("q").value="";const m=s.match(/\b(?:pour|d['e])\s*(?:une?\s+|la\s+|le\s+|mon\s+|ma\s+)?(.{3,60})$/i);return ouvrirRubrique("code","site",{activite:m?m[1]:""})}envoyer()}
 async function jauge(){const z=$("quota");z.textContent="";if(!url||!code)return;try{z.textContent=texteQuota(await appel("/quota",{}))}catch(e){z.textContent=e.message==="Demande inconnue."?"Jauge du quota : mettez le cerveau à jour.":""}}
-function texteQuota(q){if(q.absent)return"";const p=q.epuise?100:Math.min(99,Math.round(q.utilise/q.plafond*100));return"Quota gratuit du jour (estimation) : "+p+" % utilisé.\n"+"▰".repeat(Math.round(p/10))+"▱".repeat(10-Math.round(p/10))+(q.epuise?"\nÉpuisé : il revient à minuit (heure de Ouagadougou).":"")}
+function texteQuota(q){if(q.absent)return"";const p=q.epuise?100:Math.min(99,Math.round(q.utilise/q.plafond*100));return"Quota gratuit du jour (estimation) : "+p+" % utilisé.\n"+"▰".repeat(Math.round(p/10))+"▱".repeat(10-Math.round(p/10))+(q.epuise?"\nÉpuisé : il revient à minuit (heure de Ouagadougou).":"")+(q.secours?"\nRelais de secours : "+(q.secours.join(", ")||"aucun"):"")}
 // Envoyer ou Entrée pendant la dictée : le micro s'arrête, correction finale, puis envoi
 function valider(){if(dictee&&dictee.cible===$("q"))dictee.arreter(lancer);else lancer()}
 $("plus").onclick=menuPlus;$("go").onclick=valider;$("micro").onclick=()=>micro(false);$("vocal").onclick=()=>{if(dictee)dictee.arreter();else conversationVocale()};
