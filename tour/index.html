@@ -1,5 +1,5 @@
 <!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self'; connect-src https://*.workers.dev; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://*.workers.dev; media-src https://*.workers.dev; connect-src https://*.workers.dev; base-uri 'none'; form-action 'none'">
 <title>Tour de contrôle</title><link rel="icon" href="icone-192.png"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Color+Emoji&display=swap"><link rel="stylesheet" href="style.css">
 <style>
 body{display:block;overflow:auto;height:auto;min-height:100vh}
@@ -41,4 +41,4 @@ h2{margin:0 0 8px;font-size:17px}
 <div class="carte"><h2>Ajouter à mon agenda Google</h2><label for="evTitre">Titre</label><input id="evTitre"><label for="evQuand">Date et heure</label><input id="evQuand" type="datetime-local"><p><button id="evOk" data-envoi class="r">Ajouter</button></p></div>
 <div class="carte"><h2>Préparer un brouillon Gmail</h2><p class="bientot">Ziida n'envoie rien : le brouillon vous attend dans Gmail.</p><label for="mA">Destinataire</label><input id="mA" type="email"><label for="mObjet">Objet</label><input id="mObjet"><label for="mTexte">Message</label><textarea id="mTexte" rows="6" style="min-height:150px"></textarea><p><button id="mOk" data-envoi class="r">Créer le brouillon</button></p></div></section>
 <section data-page="carnet"><div class="carte"><h2>Idées d'amélioration</h2><textarea id="idee" rows="3" aria-label="Nouvelle idée"></textarea><p><button id="noter" data-envoi class="r">Noter</button></p><div id="idees"></div></div></section>
-</div></div></div><script src="tour.js"></script><script src="social.js"></script><script src="micro.js"></script></body></html>
+</div></div></div><script src="tour.js"></script><script src="social.js"></script><script src="auto.js"></script><script src="micro.js"></script></body></html>
