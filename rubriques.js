@@ -60,7 +60,7 @@ const CONNECTEURS=["Gmail","Drive","Agenda","Page Facebook","Instagram","TikTok"
 function page(titre,sous){$("fil").textContent="";const c=zone();c.appendChild(el("h1",null,titre));if(sous)c.appendChild(el("p","bientot",sous));$("titre").textContent=titre;$("pied").hidden=true;fermerCote();return c}
 function versChat(){$("pied").hidden=false}
 function nouveau(garderMode){rubCourante="";arreterVoix();cid=null;tempo=null;derniere=null;jointes=[];voirJointes();versChat();$("fil").textContent="";$("titre").textContent=temporaire?"Conversation temporaire":"Ziida";if(!garderMode)choisir("discuter");accueil();navigation();fermerCote()}
-function accueil(){const c=zone();c.appendChild(el("h1",null,"Bonjour, que créons-nous ?"));if(!url||!code)c.appendChild(el("p","bientot","Branchez d'abord le cerveau avec ⚙."));const g=el("div","grille");c.appendChild(g);for(const k in RUBRIQUES){const r=RUBRIQUES[k],x=bouton(g,"",()=>rubrique(k),"carte");x.append(el("b",null,r.n),el("small",null,r.outils.map(o=>o.nom).slice(0,3).join(" · ")))}}
+function accueil(){const c=zone();c.appendChild(el("h1",null,"Bonjour, que créons-nous ?"));if(!url||!code)c.appendChild(el("p","bientot","Branchez d'abord le cerveau avec ⚙."));const g=el("div","grille");c.appendChild(g);for(const k in RUBRIQUES){const r=RUBRIQUES[k],x=bouton(g,"",()=>rubrique(k),"carte");x.append(el("b",null,r.n),el("small",null,r.outils.map(o=>o.nom).slice(0,3).join(" · ")))}if(window.ZiidaApp){const x=bouton(g,"",()=>ZiidaApp.radar(),"carte");x.append(el("b",null,"🎙 Studio Radar"),el("small",null,"Enregistrer · radar sonore · réunions"))}}
 function rubrique(k){const r=RUBRIQUES[k],c=page(r.n),g=el("div","grille");rubCourante=k;c.appendChild(g);for(const o of r.outils){const x=bouton(g,"",()=>ouvrirRubrique(k,o.id),"carte");x.append(el("b",null,o.nom),el("small",null,o.desc))}
 if(r.bientot.length){c.appendChild(el("h3",null,"Pas encore possible gratuitement"));c.appendChild(el("p","bientot",r.bientot.join(" · ")+". Prévu au cahier des charges ; demande une machine ou un service payant, ou reste à construire."))}
 const z=el("div");c.append(el("h3",null,"Historique de cette rubrique"),z);lignesHistorique(z,k).then(n=>{if(!n)z.appendChild(el("p","bientot","Encore vide."))})}
@@ -133,10 +133,10 @@ async function historique(){const c=page("Historique","Tout ce que vous avez fai
 const fermerCote=()=>$("cote").classList.remove("ouvert");
 function navigation(){const n=$("cote");n.textContent="";const logo=el("div","logo"),i=el("img");i.src="icone-192.png";i.width=i.height=34;i.alt="";logo.append(i,"ZIIDA");n.appendChild(logo);
 const e=(t,f,z=n)=>bouton(z,t,f,"n");e("＋ Nouvelle conversation",()=>{temporaire=false;nouveau()});e("🔍 Rechercher",rechercher);e("🌐 Mes sites",mesSites);e("🕘 Historique",historique);e("📁 Projets",projets);e("🖼 Bibliothèque",bibliotheque);
-n.appendChild(el("h4",null,"Rubriques"));for(const k in RUBRIQUES)e(RUBRIQUES[k].n,()=>rubrique(k));
+n.appendChild(el("h4",null,"Rubriques"));if(window.ZiidaApp)e("🎙 Studio Radar",()=>ZiidaApp.radar());for(const k in RUBRIQUES)e(RUBRIQUES[k].n,()=>rubrique(k));
 n.appendChild(el("h4",null,"Personnaliser"));e("🧠 Mémoire",memoire);e("📘 Savoir-faire",savoirs);e("🔌 Connecteurs",connecteurs);
 if(convs.length){n.appendChild(el("h4",null,"Récents"));convs.filter(x=>!x.archive).sort((a,b)=>!!b.epingle-!!a.epingle).slice(0,15).forEach(x=>ligneConv(n,x))}
-if(!matchMedia("(display-mode: standalone)").matches){n.appendChild(el("h4",null,"Installer Ziida"));for(const [os,t] of [["android","⬇ Appli Android"],["windows","⬇ Logiciel Windows"],["iphone","⬇ Appli iPhone"],["mac","⬇ Logiciel Mac"]])e(t,()=>installer(os)).dataset.os=os}
+if(!window.ZiidaApp&&!matchMedia("(display-mode: standalone)").matches){n.appendChild(el("h4",null,"Installer Ziida"));for(const [os,t] of [["android","⬇ Appli Android"],["windows","⬇ Logiciel Windows"],["iphone","⬇ Appli iPhone"],["mac","⬇ Logiciel Mac"]])e(t,()=>installer(os)).dataset.os=os}
 e(garde("zt")==="clair"?"🌙 Thème sombre":"☀️ Thème clair",()=>{garde("zt",garde("zt")==="clair"?"sombre":"clair");theme();navigation()});
 e("🔄 Mettre à jour Ziida",async()=>{try{if(await derniereVersion()===VERSION)alert("Ziida est à jour (version "+VERSION+").");else mettreAJour()}catch(e){alert("Impossible de vérifier : contrôlez votre connexion.")}})}
 // ---- menu + ----
@@ -154,9 +154,9 @@ document.addEventListener("click",e=>{const d=e.target;if(!(d instanceof HTMLDia
 let invite=null;addEventListener("beforeinstallprompt",e=>{e.preventDefault();invite=e});
 async function installer(veut){const ua=navigator.userAgent,ici=/Android/i.test(ua)?"android":/Macintosh/i.test(ua)&&!navigator.maxTouchPoints?"mac":/Windows/i.test(ua)?"windows":"";if(invite&&veut===ici){invite.prompt();await invite.userChoice;invite=null;return}
 alert({android:"Sur Android : ouvrez ce site dans Chrome, menu ⋮ puis « Installer l'application ».",windows:"Sur Windows : ouvrez ce site dans Chrome ou Edge, puis l'icône d'installation dans la barre d'adresse (ou menu ⋮ puis « Installer Ziida »).",iphone:"Sur iPhone : ouvrez ce site dans Safari, bouton Partager, puis « Sur l'écran d'accueil ».",mac:"Sur Mac : Safari, menu Fichier puis « Ajouter au Dock »."}[veut])}
-const VERSION="29";
+const VERSION="30";
 async function derniereVersion(){const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});return (await r.json()).version}
-async function mettreAJour(){try{if(window.caches)for(const k of await caches.keys())await caches.delete(k);const g=await navigator.serviceWorker?.getRegistration();if(g)await g.update();for(const f of ["./","style.css","base.js","micro.js","chat.js","rappel.js","rubriques.js","sites.js","studio.js","studio2.js","studio3.js","table.js","plus.js","spots.js","orbe.js","conversation.js"])await fetch(f,{cache:"reload"})}catch(e){}location.reload()}
+async function mettreAJour(){try{if(window.caches)for(const k of await caches.keys())await caches.delete(k);const g=await navigator.serviceWorker?.getRegistration();if(g)await g.update();for(const f of ["./","style.css","app.js","base.js","micro.js","chat.js","rappel.js","rubriques.js","sites.js","studio.js","studio2.js","studio3.js","table.js","plus.js","spots.js","orbe.js","conversation.js"])await fetch(f,{cache:"reload"})}catch(e){}location.reload()}
 $("maj").onclick=mettreAJour;
 // mise à jour automatique à l'ouverture et au retour dans l'application, sans interrompre un travail en cours
 async function verifier(){try{const v=await derniereVersion();if(v===VERSION)return;
